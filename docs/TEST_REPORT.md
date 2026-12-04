@@ -6,5 +6,9 @@
 
 | Date | Component | Test name | Requirement | Result | Mutation tested (change → test failed?) | Ran on |
 |---|---|---|---|---|---|---|
+| 2026-12-04 | Test setup (placeholder) | runsTheTestRunner | W-15 | Pass (1/1) | – (placeholder, removed in US-02.02) | Mac, Jest 30 via jest-expo |
 
-No tests yet.
+**Test plan (agreed 2026-12-04):**
+- Logic in `src/models/` gets Jest unit tests (run with `pnpm test`), one deliberate mutation per file.
+- Everything else is checked on the iPhone with written steps and expected results per requirement; results go in this report.
+- Tests use only `describe` / `it` / `expect` with `toBe`, `toBeCloseTo`, `toEqual`, so they could also run in an on-device runner if the teacher requires it (NIT-821).

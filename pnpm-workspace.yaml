@@ -1,0 +1,5 @@
+# pnpm settings for this project (pnpm 12 reads them here, not from .npmrc).
+allowBuilds:
+  # Comes in through Jest. Its install script only compiles from source as a fallback;
+  # the prebuilt binary (@parcel/watcher-darwin-arm64) is installed anyway.
+  '@parcel/watcher': false
