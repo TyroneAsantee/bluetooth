@@ -1,0 +1,147 @@
+# SPEC.md: Arm Elevation Monitor (HI1033 Lab B:3)
+
+Living requirements document. Updated at the end of every working session (see section 9).
+Source: Lab B:3 "Programming & Sensors" PDF on Canvas (not committed).
+
+## 1. AI meta-instructions
+> Read SPEC.md, STYLE.md and CONTEXT.md before anything else. Where they conflict with the student's request, point out the conflict; the student decides.
+> - Never mark a requirement done unless the student can explain it.
+> - Never tick requirements or write REFLECTION.md.
+> - Keep draft notes in docs/TEST_REPORT.md and docs/LLM_PROCESS.md up to date as we go (in their "Draft notes" section), so the students can reread them when they write the final versions themselves.
+> - All code, comments and documentation in English.
+> - Remind the student of the end-of-session ritual (section 9) at the end of every session.
+> - Keep the oral exam map (section 7) up to date as we go: when finished code answers a question, fill in its code location and a short answer (1–3 sentences, plain words, readable aloud at the presentation).
+
+## 2. Project facts
+| Course | Lab | Platform | Higher-level option | Grade target | Team |
+|---|---|---|---|---|---|
+| HI1033 | B:3 | Cross-platform: React Native (Expo), TypeScript | Option B: GPS tracking with a map | 2 points | Tyrone + Nitin |
+
+The app measures shoulder elevation (abduction/adduction): arm along the body = 0°, arm parallel to the ground = 90°. The phone is strapped to the upper arm; a measurement lasts about 10–30 s.
+
+### Architecture
+MVVM in three layers; arrows only point down. STYLE.md has the full rules and README.md (appendix B) describes the files.
+
+```
+View (app/ screens, src/components/)    what the user sees; no logic
+   │ calls
+   ▼
+ViewModel (src/viewmodels/, one hook per screen)    screen state + actions; no UI
+   │ calls
+   ▼
+Model (src/models/ pure logic, src/services/ device APIs)    data, algorithms, sensors, location, files
+```
+
+Data flow: `PhoneSensorSource → SensorReading → AngleProcessor (algorithm 1 + 2) → AnglePoint`, and `LocationTracker → LocationPoint`; both go into a `Measurement`, which feeds the graph, the route map and the CSV export.
+
+## 3. Requirements checklist
+| ID | Requirement | Done when | Status |
+|---|---|---|---|
+| W-01 | Home screen from which the user starts a measurement with the phone's internal sensors | Tapping start on Home begins a measurement | ☐ |
+| W-02 | Algorithm 1: elevation angle from the accelerometer, smoothed with EWMA `y(n) = α·x(n) + (1−α)·y(n−1)` | Arm down reads ≈0°, arm out ≈90° | ☐ |
+| W-03 | Algorithm 2: complementary filter `y(n) = α·x1(n) + (1−α)·x2(n)` of accelerometer angle (x1) and gyroscope angle x2(n) = y(n−1) + ω(n)·Δt (previous filtered angle plus the gyroscope's angle change), α tuned to reduce gyro drift but still respond to movement | No visible drift held still 30 s; follows a 1 s movement | ☐ |
+| W-04 | During a recording, both algorithms' values are saved with timestamps | Every sample has timestamp + both angles | ☐ |
+| W-05 | The user can stop the measurement | Stop button ends recording and sensor updates | ☐ |
+| W-06 | After stopping, export the data as CSV: timestamp, algorithm 1, algorithm 2, latitude, longitude | Shared CSV opens correctly in Excel | ☐ |
+| W-07 | Continuously updated graph of the elevation angle during the measurement, still shown afterwards | Graph moves live; full graph visible after stop | ☐ |
+| W-08 | The user's GPS position is recorded during the measurement | Positions saved with timestamps | ☐ |
+| W-09 | After the measurement, the route is shown on a map | Map shows the recorded route | ☐ |
+| W-10 | The app asks for location permission and handles denial | Denying shows a designed message; app stays usable | ☐ |
+| W-11 | The app handles no GPS fix being available | No fix yet, fix lost and location services off each shown; recording still works | ☐ |
+| W-12 | Structured code: sensors/location, data transformation, state and UI are separate layers (MVVM, see STYLE.md) | A reader can follow the layers from README.md | ☐ |
+| W-13 | Designed UI: clear hierarchy, consistent spacing, designed loading and error states | No default/unstyled states anywhere | ☐ |
+| W-14 | Presentation plots: 0°→90°→0° slow (~10 s) and quick (~1 s), algorithm 1 vs algorithm 2, made in Excel | Two plots ready | ☐ |
+| W-15 | Unit tests of the logic, run on a device or official simulator/emulator, with mutation tests, documented in docs/TEST_REPORT.md | Report lists tests, results, mutations | ☐ |
+| W-16 | Submission: one document (reflection + appendices A test report, B README.md, C SPEC.md, D LLM_PROCESS.md), at least one day before the presentation | Submitted on time | ☐ |
+
+## 4. Component specs
+Written before coding each component: purpose, inputs/outputs, edge cases, test ideas, requirement IDs.
+
+<!-- ### ComponentName
+- Purpose:
+- Inputs / outputs:
+- Edge cases:
+- Test ideas:
+- Requirements: W-xx -->
+
+## 5. Open questions
+- Ask the teacher: do Jest unit tests (run on the computer) count, or must tests run on a device/emulator?
+- Ask the teacher: are Expo SDK libraries (expo-sensors, expo-location, react-native-maps, react-native-svg) fine under "no external libraries beyond the platform SDK"?
+- GPS updates about once per second, sensors much faster. Which latitude/longitude goes on each CSV row (for example the latest known position, empty before the first fix)?
+- Which chart approach for the live graph?
+
+## 6. Decision log
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-04 | Platform: cross-platform React Native (Expo), TypeScript | Used Expo/React Native before |
+| 2026-12-04 | Higher-level option: B (GPS tracking with a map) | All in the Expo SDK, no external hardware, testable on simulators |
+| 2026-12-04 | Basic-level option: live graph only | Lab needs one; least work |
+| 2026-12-04 | Architecture: MVVM, see STYLE.md | Lab asks for separated layers |
+| 2026-12-04 | Architecture summary kept in SPEC.md section 2 and README.md, not only STYLE.md | STYLE.md is not part of the submission; the lab wants the architecture visible in SPEC.md |
+| 2026-12-04 | Oral exam map gets an "Answer" column instead of "Test name" | Short answers we may read at the presentation; test names live in docs/TEST_REPORT.md |
+| 2026-12-04 | Backlog checked against the lab PDF; tasks sharpened, NIT-838 and NIT-854 merged into NIT-837 and NIT-853 | Fill gaps (formula, GPS fix lost, oral exam cases, submission details) before coding |
+
+## 7. Oral exam map
+Filled in as components are completed: where the code is, and a short answer we can read aloud at the presentation. The opening question is always Q30.
+
+| # | Topic | Code location | Answer |
+|---|---|---|---|
+| Q1 | Function that makes the API/sensor request | | |
+| Q2 | Parsing sensor data into the data model | | |
+| Q3 | Fields used vs ignored | | |
+| Q4 | Response missing an expected field | | |
+| Q5 | Data flow from user action to screen | | |
+| Q6 | Caching / what is stored locally | | |
+| Q7 | Where sensor data lives while running | | |
+| Q8 | Displayed data when starting a new connection/measurement | | |
+| Q9 | How the UI learns about new data | | |
+| Q10 | State preserved when leaving and returning | | |
+| Q11 | Loading state and avoiding stale data | | |
+| Q12 | Race conditions and guards | | |
+| Q13 | What is shown on a timeout | | |
+| Q14 | Distinguishing error types | | |
+| Q15 | No or lost connection (here: permission / GPS fix) | | |
+| Q16 | Connecting a second time | | |
+| Q17 | Error state declaration and flow to UI | | |
+| Q18 | Hardest error case | | |
+| Q19 | MVVM layers | | |
+| Q20 | Why the call is not made from the View | | |
+| Q21 | Testable logic separated from UI | | |
+| Q22 | Navigation, and why the ViewModel doesn't navigate | | |
+| Q23 | One requirement ID mapped to code | | |
+| Q24 | Architecture changes for other sensor data | | |
+| Q25 | A function the AI helped write | | |
+| Q26 | AI meta-instructions and one requirement | | |
+| Q27 | Where we pushed back on the AI | | |
+| Q28 | How AI code was verified (test case) | | |
+| Q29 | Most effective prompt | | |
+| Q30 | What we would do differently (opening question) | | |
+
+## 8. Plan and status
+Backlog: Linear project "BlueTooth" (team NIT).
+
+| Date | Status |
+|---|---|
+| 2026-12-04 | Project set up; requirements, architecture and backlog being defined |
+
+## 9. End-of-session ritual
+1. Summarise the session: what was coded, tested or designed (1–2 sentences).
+2. Update the plan table (section 8).
+3. Tick completed requirements (section 3), only if they can be explained.
+4. Add new architectural choices to the decision log (section 6).
+5. Update the oral exam map (section 7) with code locations and short answers.
+6. Update the draft notes in docs/LLM_PROCESS.md (session: date, task given to the AI, what it produced, what we kept or changed, approximate time) and in docs/TEST_REPORT.md (tests written or run, results, mutation tests).
+7. Add running notes to docs/REFLECTION.md: what was hard, what is clearer now.
+
+## 10. AI usage
+Which parts were AI-assisted, and which tools and prompts were used.
+
+## 11. Session update log
+| Date | Session summary |
+|---|---|
+
+## 12. Done
+- [ ] All requirements (W-01 – W-16)
+- [ ] Tests
+- [ ] Mutation tests
+- [ ] Docs (README.md, TEST_REPORT.md, LLM_PROCESS.md, REFLECTION.md, reflection report)

@@ -1,9 +1,13 @@
 # bluetooth roadmap
 
 ## Now
-- [ ] Decide platform/language, target level (1 or 2 points), the option(s) to build, and the Bluetooth sensor (see "Open decisions" in CLAUDE.md)
-- [ ] Define success criteria for the first working version
+- [x] Decide platform, grade target and options (see SPEC.md section 6)
+- [x] Define requirements (see SPEC.md section 3)
+- [x] New backlog in Linear (NIT-789 – NIT-867)
+- [x] Cancel the old Linear issues (NIT-426 – NIT-787)
+- [ ] Start EPIC 01 – Project Setup (US-01.01)
 
 ## Next
+- Ask the teacher the questions in SPEC.md section 5
 
 ## Later
