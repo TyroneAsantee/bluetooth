@@ -78,3 +78,9 @@
 - **AI mistake:** its first "fast movement" test assumed the accelerometer reads 0° during the whole raise; the test failed because the filter (correctly) drifted toward that wrong value. The AI recognised the test was unrealistic and replaced it with ±20° accelerometer jumps around the true angle.
 - **Still to do ourselves:** tune α on the phone (30 s still, 1 s quick raise) and record the final value and why.
 - **Phone check (2026-12-11):** sign correct (both angles rise together), no drift in 30 s, algorithm 2 faster and calmer in the quick raise and when shaking the arm. α = 0.02 kept; EWMA α = 0.1 kept.
+
+### 2026-12-11 – US-03.01: start from Home (Tyrone + Claude Code)
+- **Task given to the AI:** the whole story: `useHomeViewModel` with a sensor availability check, and a real Home screen with the phone setup and a Start measurement button.
+- **What it produced:** three states (checking / ready / unavailable); the button is disabled while checking and replaced by an error when a sensor is missing; the setup from SPEC section 2 shown before starting. Styling is temporary until theme.ts (EPIC 06).
+- **Oral exam map:** Q5, Q11, Q19 and Q20 filled in.
+- **Review fixes:** a double tap on Start could open two measurement screens (two sensor sessions); fixed with `router.navigate` instead of `push`, after checking expo-router's stack router source that navigate reuses the screen already on top. Also: screen-reader labels, darker disabled button, ScrollView for large text. Oral exam Q12 filled in.
