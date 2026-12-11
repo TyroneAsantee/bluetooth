@@ -54,6 +54,7 @@ Arrows only point down. A View never imports a service, and a Model never import
     │   ├── ComplementaryFilter.ts#   algorithm 2's filter (W-03)
     │   ├── AngleProcessor.ts     #   runs each reading through both algorithms → AnglePoint
     │   ├── MeasurementRecorder.ts#   collects AnglePoints between start and stop (W-04, W-05)
+    │   ├── graphGeometry.ts      #   AnglePoints → SVG paths and axis ticks for AngleGraph (W-07)
     │   ├── csvFormatter.ts       #   turns a Measurement into CSV text
     │   └── __tests__/            #   one test file per file above
     │

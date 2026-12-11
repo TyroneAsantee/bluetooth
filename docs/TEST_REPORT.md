@@ -13,6 +13,7 @@
 | 2026-12-11 | ComplementaryFilter | startsAtTheAccelerometerAngle, appliesTheComplementaryFormula, ignoresAccelerometerJumpsDuringFastMovement, pullsGyroscopeDriftBackToTheAccelerometer, restartsAfterAGap, restartsWhenTimeDoesNotMoveForward, startsOverAfterReset, skipsInvalidInputWithoutLosingHistory, usesTheDefaultAlphaWhenNoneIsGiven, rejectsAlphaOutsideZeroToOne | W-03 | Pass (10/10) | swap α and (1−α): 4 of 31 failed ✔ | Mac, Jest |
 | 2026-12-11 | AngleProcessor | returnsBothAlgorithmsWithTheTimestamp, feedsTheGyroscopeChangeIntoAlgorithmTwo, recoversFromABrokenTimestamp, startsOverAfterReset | W-02, W-03, W-04 | Pass (4/4) | Δt in ms instead of s (drop `/ 1000`): 1 of 31 failed ✔ | Mac, Jest |
 | 2026-12-11 | MeasurementRecorder | recordsPointsWhileRecording, ignoresPointsAfterStop, ignoresPointsBeforeStart, startClearsThePreviousMeasurement, setsStartAndStopTimes, returnsACopyThatCannotChangeTheRecording | W-04, W-05 | Pass (6/6) | remove the "only while recording" guard in add(): 2 of 6 failed ✔ | Mac, Jest |
+| 2026-12-11 | graphGeometry | placesTheFirstPointAtTheLeftEdge, placesZeroDegreesAtTheBottom, placesNinetyDegreesAtThreeQuartersHeight, drawsEachAlgorithmOnItsOwnLine, showsAtLeastTenSeconds, stretchesTheTimeAxisForLongRecordings, growsTheAngleAxisForOvershoot, thinsLongRecordingsButKeepsTheLastPoint, skipsPointsWithInvalidAngles, returnsEmptyPathsWithoutPoints | W-07 | Pass (10/10) | angle axis upside down (drop `size.height −`): 3 of 10 failed ✔ | Mac, Jest |
 | 2026-12-11 | Test setup placeholder | runsTheTestRunner | – | Removed (replaced by the real tests) | – | – |
 
 **Test plan (agreed 2026-12-04):**
@@ -30,3 +31,14 @@
 | Hold still 30 s | W-03 | algorithm 2 doesn't drift | Pass |
 | Raise in ~1 s | W-03 | algorithm 2 follows faster than algorithm 1 | Pass |
 | Shake arm without raising | W-02, W-03 | algorithm 1 jumps, algorithm 2 stays calmer | Pass |
+
+**On the iPhone (2026-12-11), US-03.01–03.03:**
+| Check | Requirement | Expected | Result |
+|---|---|---|---|
+| Start from Home opens a measurement | W-01 | Recording starts | Pass |
+| Stop ends recording; summary shown | W-04, W-05 | ~50 readings/s | Pass (24.7 s, 1238 readings, 50/s) |
+| Background / back / double tap | W-05 | stop with note / discard / no duplicate | Pass |
+| Live graph while recording, full graph after stop | W-07 | lines grow live; whole recording after stop | Pass |
+| Quick raise | W-03, W-14 | algorithm 2 leads, algorithm 1 lags and undershoots | Pass (peak ≈ 120° vs ≈ 108°) |
+
+**Observation:** with the arm hanging, both algorithms read ≈ 15–20°, not 0°. Both agree, so it comes from how the phone sits on the arm (tilted outward by the shoulder muscle, arm not perfectly vertical), not from the algorithms. At rest algorithm 2 reads ≈ 2° below algorithm 1: the gyroscope's small bias, reduced but not removed by the complementary filter.

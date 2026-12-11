@@ -93,3 +93,9 @@
 - **Oral exam map:** Q7, Q8, Q10, Q16 filled in.
 - **Review fixes:** (1) the 3 s "no data" timer could fire after a stop and turn it into a false sensor error; (2) a stop before any reading would have shown a spinner forever. Fixed: timer returns early once stopped; zero readings → clear error. (3) `AppState` moved from the ViewModel into `src/services/AppBackgroundWatcher.ts` (STYLE.md: device APIs live in services). Oral exam Q14, Q17, Q18 filled in.
 - **Found on the phone (by us):** on iOS 26 the translucent header covered the top of the scrolling screens, and after fixing that (`contentInsetAdjustmentBehavior="automatic"`) the Home button fell below the screen edge. Fix: Home's text scrolls, the Start button is pinned to the bottom above the home indicator (safe-area inset). Neither showed up in typecheck, tests or code review; only the device check caught them.
+
+### 2026-12-11 – US-03.03: live graph (Tyrone + Claude Code)
+- **Task given to the AI:** the whole story: live graph during recording and the full graph after stop.
+- **Our decision:** draw the graph ourselves with react-native-svg (allowed in CONTEXT.md) instead of a chart library (external, not allowed); closes the open question in SPEC section 5.
+- **What it produced:** pure `graphGeometry.ts` (10 tests, mutation caught) that maps time and angle to pixels and thins long recordings; `AngleGraph` component with gridlines, axis labels, two coloured lines and a legend; the ViewModel passes a new copy of the points every 200 ms.
+- **Oral exam map:** Q9 filled in.

@@ -1,17 +1,26 @@
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AngleGraph } from '@/components/AngleGraph';
 import type { AnglePoint } from '@/models/types';
 import { useMeasurementViewModel } from '@/viewmodels/useMeasurementViewModel';
 
 /**
- * Measurement screen: records while open (W-04), Stop ends it (W-05), then shows a
- * summary. US-03.03 adds the live graph, EPIC 04 the map, EPIC 05 export.
+ * Measurement screen: records while open (W-04) with a live graph (W-07), Stop ends it
+ * (W-05), then shows the full graph and a summary. EPIC 04 adds the map, EPIC 05 export.
  * Styling is replaced by theme.ts in EPIC 06.
  */
 export default function MeasurementScreen() {
-  const { status, latestAngle, elapsedSeconds, summary, errorMessage, stopMeasurement } =
-    useMeasurementViewModel();
+  const {
+    status,
+    latestAngle,
+    elapsedSeconds,
+    recordedPoints,
+    recordingStartedAtMs,
+    summary,
+    errorMessage,
+    stopMeasurement,
+  } = useMeasurementViewModel();
 
   if (status === 'error') {
     return (
@@ -40,6 +49,7 @@ export default function MeasurementScreen() {
           <Text style={styles.note}>The app went to the background, so the recording stopped there.</Text>
         )}
         <AngleReadout angle={latestAngle} label="Last angle" />
+        <AngleGraph points={summary.measurement.anglePoints} startedAtMs={summary.measurement.startedAtMs} />
         <View style={styles.summary}>
           <SummaryRow label="Duration" value={`${summary.durationSeconds.toFixed(1)} s`} />
           <SummaryRow label="Readings" value={`${summary.readingCount}`} />
@@ -63,6 +73,7 @@ export default function MeasurementScreen() {
         <Text style={styles.elapsed}>{elapsedSeconds.toFixed(1)} s</Text>
       </View>
       <AngleReadout angle={latestAngle} label="Live angle" />
+      {recordingStartedAtMs !== null && <AngleGraph points={recordedPoints} startedAtMs={recordingStartedAtMs} />}
       <Pressable
         accessibilityRole="button"
         onPress={stopMeasurement}

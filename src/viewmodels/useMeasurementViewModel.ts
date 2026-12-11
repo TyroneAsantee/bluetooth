@@ -32,6 +32,10 @@ export interface MeasurementViewModel {
   latestAngle: AnglePoint | null;
   /** Seconds since recording started (updated a few times per second). */
   elapsedSeconds: number;
+  /** All points recorded so far, for the live graph (a new copy a few times per second). */
+  recordedPoints: AnglePoint[];
+  /** When recording started (the graph's time zero); null before it starts. */
+  recordingStartedAtMs: number | null;
   /** Set once the measurement has stopped. */
   summary: MeasurementSummary | null;
   errorMessage: string | null;
@@ -43,12 +47,15 @@ export interface MeasurementViewModel {
  * ViewModel for the measurement screen. Opening the screen starts a new measurement:
  * every sensor reading goes through AngleProcessor into the MeasurementRecorder (W-04).
  * Stop, or the app going to the background, ends it; leaving the screen while
- * recording throws it away. The graph (US-03.03) and export (EPIC 05) build on the summary.
+ * recording throws it away. The live graph redraws a few times per second; after stop it
+ * shows the whole recording. Export (EPIC 05) builds on the summary.
  */
 export function useMeasurementViewModel(): MeasurementViewModel {
   const [status, setStatus] = useState<MeasurementStatus>('starting');
   const [latestAngle, setLatestAngle] = useState<AnglePoint | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [recordedPoints, setRecordedPoints] = useState<AnglePoint[]>([]);
+  const [recordingStartedAtMs, setRecordingStartedAtMs] = useState<number | null>(null);
   const [summary, setSummary] = useState<MeasurementSummary | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -107,6 +114,7 @@ export function useMeasurementViewModel(): MeasurementViewModel {
         if (isClosed) return;
         recordingStartedAtMs = Date.now();
         recorder.start(recordingStartedAtMs);
+        setRecordingStartedAtMs(recordingStartedAtMs);
         source.start((reading) => {
           const point = angleProcessor.process(reading);
           // add() returns false after stop, so late callbacks don't change the screen either.
@@ -139,6 +147,8 @@ export function useMeasurementViewModel(): MeasurementViewModel {
       if (!recorder.isRecording) return;
       setLatestAngle(newestAngle.current);
       setElapsedSeconds((Date.now() - recordingStartedAtMs) / 1000);
+      // A new array each time, so React sees the change and redraws the graph.
+      setRecordedPoints(recorder.measurement()?.anglePoints ?? []);
     }, SCREEN_REFRESH_MS);
 
     return () => {
@@ -158,6 +168,8 @@ export function useMeasurementViewModel(): MeasurementViewModel {
     status,
     latestAngle,
     elapsedSeconds,
+    recordedPoints,
+    recordingStartedAtMs,
     summary,
     errorMessage,
     stopMeasurement: () => finishRecording(false),

@@ -88,6 +88,14 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 - **Tests:** startsAtTheAccelerometerAngle, appliesTheComplementaryFormula, ignoresAccelerometerJumpsDuringFastMovement, pullsGyroscopeDriftBackToTheAccelerometer, restartsAfterAGap, restartsWhenTimeDoesNotMoveForward, startsOverAfterReset, skipsInvalidInputWithoutLosingHistory, usesTheDefaultAlphaWhenNoneIsGiven, rejectsAlphaOutsideZeroToOne.
 - **Requirements:** W-03.
 
+### graphGeometry.buildGraphGeometry
+- **Purpose:** turns recorded AnglePoints into what AngleGraph draws (W-07).
+- **Input → output:** points, measurement start, plot size in px → two SVG paths (algorithm 1, algorithm 2), axis maxima and angle ticks.
+- **Choices:** time from the measurement start, axis at least 10 s; angle axis at least 0–120° in 30° steps, growing for overshoot; 0° at the bottom (screen y grows downward); at most 600 points per line, newest point always kept.
+- **Edge cases:** no points → empty paths; NaN angles skipped.
+- **Tests:** placesTheFirstPointAtTheLeftEdge, placesZeroDegreesAtTheBottom, placesNinetyDegreesAtThreeQuartersHeight, drawsEachAlgorithmOnItsOwnLine, showsAtLeastTenSeconds, stretchesTheTimeAxisForLongRecordings, growsTheAngleAxisForOvershoot, thinsLongRecordingsButKeepsTheLastPoint, skipsPointsWithInvalidAngles, returnsEmptyPathsWithoutPoints.
+- **Requirements:** W-07.
+
 ### MeasurementRecorder
 - **Purpose:** collects AnglePoints for one measurement (W-04) between start and stop (W-05).
 - **Input → output:** `start(nowMs)`, `add(point)` → true if kept, `stop(nowMs)`, `measurement()` → a copy or null.
@@ -113,7 +121,7 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 - Ask the teacher: do Jest unit tests (run on the computer) count, or must tests run on a device/emulator?
 - Ask the teacher: are Expo SDK libraries (expo-sensors, expo-location, react-native-maps, react-native-svg) fine under "no external libraries beyond the platform SDK"?
 - GPS updates about once per second, sensors much faster. Which latitude/longitude goes on each CSV row (for example the latest known position, empty before the first fix)?
-- Which chart approach for the live graph?
+- ~~Which chart approach for the live graph?~~ Answered 2026-12-11: our own SVG lines with react-native-svg (decision log).
 
 ## 6. Decision log
 | Date | Decision | Why |
@@ -133,6 +141,7 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 | 2026-12-11 | Phone setup adds "screen facing outward" | The gyroscope needs a fixed rotation axis: raising the arm then turns the phone around x |
 | 2026-12-11 | Algorithm 2 uses the raw accelerometer angle as x1, not algorithm 1's output | The complementary filter smooths on its own; feeding it EWMA output would add lag twice and make the two algorithms dependent |
 | 2026-12-11 | Algorithm 2 restarts from the accelerometer angle after a gap > 0.5 s or a non-increasing timestamp | Integrating the gyroscope over a gap would be a guess |
+| 2026-12-11 | Live graph drawn ourselves with react-native-svg; coordinate maths in pure `models/graphGeometry.ts` | react-native-svg is on CONTEXT.md's allowed list, chart libraries are not; the maths is testable and explainable. Axis: ≥ 10 s, 0–120° (grows in 30° steps); lines thinned to ≤ 600 points (CSV keeps all) |
 | 2026-12-11 | App going to the background stops the measurement; results up to that point are shown | iOS pauses the app and the sensors; a 10–30 s measurement doesn't need to survive that, and the data never has a hidden gap |
 | 2026-12-11 | Leaving the measurement screen while recording throws the recording away | Back means "cancel"; Stop is the way to keep a measurement |
 | 2026-12-11 | Recording rules in a pure `MeasurementRecorder` (models), points kept in a ref | Testable guard against late sensor callbacks; no re-render per reading |
@@ -159,7 +168,7 @@ The questions were written for the Bluetooth option. In our app (option B), "API
 |---|---|---|---|
 | Q7 | Where does the fetched sensor data live while the app is running? Show the declaration. | `src/models/MeasurementRecorder.ts` (`anglePoints`), held in `useMeasurementViewModel` (`recorderRef`) | While recording, every AnglePoint is appended to `MeasurementRecorder.anglePoints`. The ViewModel keeps the recorder in a ref, not in React state, because ~50 points a second must not cause 50 re-renders; the screen gets the newest angle every 200 ms and the full Measurement once, at stop (`summary.measurement`). |
 | Q8 | What happens to the displayed data when the user connect to a new senso? | `useMeasurementViewModel` (effect creates new `AngleProcessor` + `MeasurementRecorder`), `MeasurementRecorder.start()` | Every visit to the measurement screen creates a new recorder and new filters, and `start()` empties the point list, so a new measurement never shows or keeps data from the previous one. Test: `startClearsThePreviousMeasurement`. |
-| Q9 | How does the UI know when new data has arrived? Trace the update from data layer to screen. | | |
+| Q9 | How does the UI know when new data has arrived? Trace the update from data layer to screen. | `PhoneSensorSource` listener → `useMeasurementViewModel` (refs + 200 ms `refreshTimer`) → `app/measurement.tsx` → `src/components/AngleGraph.tsx` | The sensor calls our listener ~50×/s; the ViewModel processes each reading and stores it in the recorder (a ref, no re-render). Every 200 ms a timer copies the newest angle, elapsed time and a new array of recorded points into React state. The new state re-renders the screen; AngleGraph turns the points into SVG lines via `buildGraphGeometry`. So the UI is pulled 5×/s, not pushed 50×/s. |
 | Q10 | What state is preserved if the user leaves the app and returns? | `useMeasurementViewModel`: `AppState` listener and effect cleanup | Going to the background stops the measurement (decision 2026-12-11): when you return you see the results up to that point, with a note. Leaving the measurement screen itself while recording throws the recording away. Nothing is stored on disk; the CSV export (EPIC 05) is how data is kept. |
 | Q11 | Where in the code is the loading state managed? How do you prevent the UI from showing stale data while a new request is in flight? | `useHomeViewModel` (`checking`), `useMeasurementViewModel` (`starting`) | Each ViewModel has a status: Home shows a spinner while `checking` and keeps the start button disabled; the measurement screen shows "Starting sensors…" until the first angle arrives. Stale data can't appear because every visit creates a new AngleProcessor and new state, so values from a previous measurement are never reused. |
 | Q12 | Can a race condition occur, and how do you guard against it? | `useMeasurementViewModel` (`isClosed`), `useHomeViewModel` (`isClosed`), `app/index.tsx` (`router.navigate`) | Three guards. (1) The sensor check is async: if the screen closes before it finishes, `isClosed` stops the late result from starting sensors or setting state. (2) A double tap on Start: `router.navigate` reuses the measurement screen if it is already on top, so two screens with two sensor sessions can't be opened (`push` would stack two). (3) Readings arrive ~50×/s but the screen copies only the newest one from a ref every 200 ms, so renders never pile up behind the sensor. |
