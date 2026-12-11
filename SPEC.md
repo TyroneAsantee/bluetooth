@@ -80,6 +80,10 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 | 2026-12-04 | Architecture summary kept in SPEC.md section 2 and README.md, not only STYLE.md | STYLE.md is not part of the submission; the lab wants the architecture visible in SPEC.md |
 | 2026-12-04 | Oral exam map gets an "Answer" column instead of "Test name" | Short answers we may read at the presentation; test names live in docs/TEST_REPORT.md |
 | 2026-12-04 | Backlog checked against the lab PDF; tasks sharpened, NIT-838 and NIT-854 merged into NIT-837 and NIT-853 | Fill gaps (formula, GPS fix lost, oral exam cases, submission details) before coding |
+| 2026-12-04 | Screens live in root `app/`, not the SDK 58 template's `src/app/` | Matches STYLE.md; Expo Router supports both; checked with an iOS bundle |
+| 2026-12-04 | Only the Expo packages we use are installed (template's animation, gesture, web and icon packages removed) | Every dependency is one we can explain |
+| 2026-12-04 | Testing: Jest unit tests for `src/models/` on the Mac; everything else checked on the iPhone with written steps | Tests cover pure logic; phone runner possible later if the teacher requires it (tests use only describe/it/expect with toBe, toBeCloseTo, toEqual) |
+| 2026-12-04 | `@parcel/watcher`'s install script is denied in pnpm-workspace.yaml | pnpm 12 blocks install scripts; this one only compiles from source as a fallback and the prebuilt binary is installed |
 
 ## 7. Oral exam map
 Filled in as components are completed: where the code is, and a short answer we can read aloud at the presentation. The opening question is always Q30.
@@ -107,7 +111,7 @@ Filled in as components are completed: where the code is, and a short answer we 
 | Q19 | MVVM layers | | |
 | Q20 | Why the call is not made from the View | | |
 | Q21 | Testable logic separated from UI | | |
-| Q22 | Navigation, and why the ViewModel doesn't navigate | | |
+| Q22 | Navigation, and why the ViewModel doesn't navigate | `app/_layout.tsx` (Stack), `app/index.tsx` (`router.push('/measurement')`) | Expo Router is file-based: every file in `app/` is a screen, and `_layout.tsx` wraps them in a Stack with titles. The screen calls `router.push`, not the ViewModel, so the ViewModel only holds state and actions, has no UI dependency and can be reasoned about on its own; typed routes make a wrong route name a type error. |
 | Q23 | One requirement ID mapped to code | | |
 | Q24 | Architecture changes for other sensor data | | |
 | Q25 | A function the AI helped write | | |
@@ -123,6 +127,7 @@ Backlog: Linear project "BlueTooth" (team NIT).
 | Date | Status |
 |---|---|
 | 2026-12-04 | Project set up; requirements, architecture and backlog being defined |
+| 2026-12-04 | EPIC 01 done except NIT-821 (ask the teacher where tests must run). App runs on iPhone, Home → Measurement navigation, Jest works. Next: EPIC 02 (Tyrone) |
 
 ## 9. End-of-session ritual
 1. Summarise the session: what was coded, tested or designed (1–2 sentences).
@@ -139,6 +144,7 @@ Which parts were AI-assisted, and which tools and prompts were used.
 ## 11. Session update log
 | Date | Session summary |
 |---|---|
+| 2026-12-04 | Checked the backlog against the lab PDF and sharpened it. Built EPIC 01: Expo SDK 58 app with Expo Router (Home → Measurement) running on the iPhone, and Jest with a placeholder test. |
 
 ## 12. Done
 - [ ] All requirements (W-01 – W-16)
