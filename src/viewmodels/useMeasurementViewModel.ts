@@ -1,62 +1,126 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { AngleProcessor } from '@/models/AngleProcessor';
-import type { AnglePoint, SensorReading } from '@/models/types';
+import { MeasurementRecorder } from '@/models/MeasurementRecorder';
+import type { AnglePoint, Measurement } from '@/models/types';
+import { watchAppGoingToBackground } from '@/services/AppBackgroundWatcher';
 import { PhoneSensorSource, SensorUnavailableError } from '@/services/PhoneSensorSource';
 
-/** How often the screen is refreshed with the newest reading (sensors run at ~50 Hz). */
+/** How often the screen is refreshed while recording (sensors run at ~50 Hz). */
 const SCREEN_REFRESH_MS = 200;
 
 /** If no reading has arrived this long after starting, the sensors are treated as not working. */
 const FIRST_READING_TIMEOUT_MS = 3000;
 
-/** What the measurement screen can show. */
-export type MeasurementStatus = 'starting' | 'running' | 'error';
+/** The measurement screen's states (STYLE.md "UI states"). */
+export type MeasurementStatus = 'starting' | 'recording' | 'stopped' | 'error';
+
+/** The finished measurement plus the numbers the results view shows. */
+export interface MeasurementSummary {
+  measurement: Measurement;
+  durationSeconds: number;
+  readingCount: number;
+  readingsPerSecond: number;
+  /** True when the app went to the background and stopped the recording itself. */
+  stoppedByBackground: boolean;
+}
 
 /** State and actions for the measurement screen. */
 export interface MeasurementViewModel {
   status: MeasurementStatus;
-  latestReading: SensorReading | null;
   /** Both algorithms' newest angle; null until the first reading. */
   latestAngle: AnglePoint | null;
+  /** Seconds since recording started (updated a few times per second). */
+  elapsedSeconds: number;
+  /** Set once the measurement has stopped. */
+  summary: MeasurementSummary | null;
   errorMessage: string | null;
+  /** Ends the recording and stops the sensors (W-05). */
+  stopMeasurement: () => void;
 }
 
 /**
- * ViewModel for the measurement screen. For now it starts the phone's sensors when
- * the screen opens, stops them when it closes, and exposes the latest reading and both
- * algorithms' angles. US-03.02 adds recording and stop.
+ * ViewModel for the measurement screen. Opening the screen starts a new measurement:
+ * every sensor reading goes through AngleProcessor into the MeasurementRecorder (W-04).
+ * Stop, or the app going to the background, ends it; leaving the screen while
+ * recording throws it away. The graph (US-03.03) and export (EPIC 05) build on the summary.
  */
 export function useMeasurementViewModel(): MeasurementViewModel {
   const [status, setStatus] = useState<MeasurementStatus>('starting');
-  const [latestReading, setLatestReading] = useState<SensorReading | null>(null);
   const [latestAngle, setLatestAngle] = useState<AnglePoint | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [summary, setSummary] = useState<MeasurementSummary | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const newestReading = useRef<SensorReading | null>(null);
+
+  // Live objects for this screen visit. Refs, not state: they change ~50×/s and must not re-render.
+  const sourceRef = useRef<PhoneSensorSource | null>(null);
+  const recorderRef = useRef<MeasurementRecorder | null>(null);
   const newestAngle = useRef<AnglePoint | null>(null);
 
+  /** Ends the recording once; later calls (double tap, background after stop) do nothing. */
+  function finishRecording(stoppedByBackground: boolean): void {
+    const recorder = recorderRef.current;
+    if (recorder === null || !recorder.isRecording) return;
+
+    sourceRef.current?.stop();
+    recorder.stop(Date.now());
+    const measurement = recorder.measurement();
+    if (measurement === null || measurement.stoppedAtMs === null) return;
+
+    const readingCount = measurement.anglePoints.length;
+    if (readingCount === 0) {
+      // Stopped (e.g. app went to the background) before the sensors sent anything.
+      setErrorMessage('The measurement stopped before any readings arrived. Go back and start again.');
+      setStatus('error');
+      return;
+    }
+    const durationSeconds = (measurement.stoppedAtMs - measurement.startedAtMs) / 1000;
+    setSummary({
+      measurement,
+      durationSeconds,
+      readingCount,
+      readingsPerSecond: durationSeconds > 0 ? readingCount / durationSeconds : 0,
+      stoppedByBackground,
+    });
+    setLatestAngle(newestAngle.current);
+    setElapsedSeconds(durationSeconds);
+    setStatus('stopped');
+  }
+
+  // Start a new measurement when the screen opens; clean up when it closes.
   useEffect(() => {
     const source = new PhoneSensorSource();
-    // A new processor per screen visit, so a new measurement never starts from old values.
     const angleProcessor = new AngleProcessor();
+    const recorder = new MeasurementRecorder();
+    sourceRef.current = source;
+    recorderRef.current = recorder;
+    newestAngle.current = null;
+
     // Guards against the screen closing while the availability check is still running.
     let isClosed = false;
     let firstReadingTimer: ReturnType<typeof setTimeout> | undefined;
+    let recordingStartedAtMs = 0;
 
     source
       .ensureAvailable()
       .then(() => {
         if (isClosed) return;
+        recordingStartedAtMs = Date.now();
+        recorder.start(recordingStartedAtMs);
         source.start((reading) => {
-          newestReading.current = reading;
-          // Every reading goes through both algorithms (not only the displayed ones).
-          newestAngle.current = angleProcessor.process(reading);
+          const point = angleProcessor.process(reading);
+          // add() returns false after stop, so late callbacks don't change the screen either.
+          if (recorder.add(point)) {
+            newestAngle.current = point;
+          }
         });
-        setStatus('running');
+        setStatus('recording');
         firstReadingTimer = setTimeout(() => {
-          if (isClosed || newestReading.current !== null) return;
+          // Nothing to do if readings arrived, or the user already stopped / left.
+          if (isClosed || !recorder.isRecording || newestAngle.current !== null) return;
           source.stop();
-          setErrorMessage('The motion sensors are not sending any data. Close this screen and try again.');
+          recorder.stop(Date.now());
+          setErrorMessage('The motion sensors are not sending any data. Go back and try again.');
           setStatus('error');
         }, FIRST_READING_TIMEOUT_MS);
       })
@@ -70,19 +134,32 @@ export function useMeasurementViewModel(): MeasurementViewModel {
         setStatus('error');
       });
 
-    // Re-render a few times per second instead of on every reading.
+    // Refresh the live values a few times per second instead of on every reading.
     const refreshTimer = setInterval(() => {
-      setLatestReading(newestReading.current);
+      if (!recorder.isRecording) return;
       setLatestAngle(newestAngle.current);
+      setElapsedSeconds((Date.now() - recordingStartedAtMs) / 1000);
     }, SCREEN_REFRESH_MS);
 
     return () => {
       isClosed = true;
       clearInterval(refreshTimer);
       clearTimeout(firstReadingTimer);
+      // Leaving the screen while recording throws the measurement away.
       source.stop();
+      recorder.stop(Date.now());
     };
   }, []);
 
-  return { status, latestReading, latestAngle, errorMessage };
+  // Decision 2026-12-11 (SPEC.md section 6): going to the background stops the measurement.
+  useEffect(() => watchAppGoingToBackground(() => finishRecording(true)), []);
+
+  return {
+    status,
+    latestAngle,
+    elapsedSeconds,
+    summary,
+    errorMessage,
+    stopMeasurement: () => finishRecording(false),
+  };
 }

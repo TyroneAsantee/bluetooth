@@ -27,3 +27,13 @@ export interface AnglePoint {
   /** Algorithm 2: complementary filter of accelerometer and gyroscope (W-03). */
   algorithm2Degrees: number;
 }
+
+/** One recording session (W-04). EPIC 04 adds the GPS positions. */
+export interface Measurement {
+  /** When recording started, wall-clock ms. */
+  startedAtMs: number;
+  /** When recording stopped, wall-clock ms; null while still recording. */
+  stoppedAtMs: number | null;
+  /** Both algorithms' angles for every sensor reading, in time order. */
+  anglePoints: AnglePoint[];
+}

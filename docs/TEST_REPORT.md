@@ -12,6 +12,7 @@
 | 2026-12-11 | elevationMath (gyroscope) | returnsZeroWhenNotRotating, raisingTheArmGivesAPositiveChange, scalesWithElapsedTime, ignoresRotationAroundOtherAxes | W-03 | Pass (4/4) | sign −1 → +1: 2 of 31 failed ✔ | Mac, Jest |
 | 2026-12-11 | ComplementaryFilter | startsAtTheAccelerometerAngle, appliesTheComplementaryFormula, ignoresAccelerometerJumpsDuringFastMovement, pullsGyroscopeDriftBackToTheAccelerometer, restartsAfterAGap, restartsWhenTimeDoesNotMoveForward, startsOverAfterReset, skipsInvalidInputWithoutLosingHistory, usesTheDefaultAlphaWhenNoneIsGiven, rejectsAlphaOutsideZeroToOne | W-03 | Pass (10/10) | swap α and (1−α): 4 of 31 failed ✔ | Mac, Jest |
 | 2026-12-11 | AngleProcessor | returnsBothAlgorithmsWithTheTimestamp, feedsTheGyroscopeChangeIntoAlgorithmTwo, recoversFromABrokenTimestamp, startsOverAfterReset | W-02, W-03, W-04 | Pass (4/4) | Δt in ms instead of s (drop `/ 1000`): 1 of 31 failed ✔ | Mac, Jest |
+| 2026-12-11 | MeasurementRecorder | recordsPointsWhileRecording, ignoresPointsAfterStop, ignoresPointsBeforeStart, startClearsThePreviousMeasurement, setsStartAndStopTimes, returnsACopyThatCannotChangeTheRecording | W-04, W-05 | Pass (6/6) | remove the "only while recording" guard in add(): 2 of 6 failed ✔ | Mac, Jest |
 | 2026-12-11 | Test setup placeholder | runsTheTestRunner | – | Removed (replaced by the real tests) | – | – |
 
 **Test plan (agreed 2026-12-04):**

@@ -84,3 +84,12 @@
 - **What it produced:** three states (checking / ready / unavailable); the button is disabled while checking and replaced by an error when a sensor is missing; the setup from SPEC section 2 shown before starting. Styling is temporary until theme.ts (EPIC 06).
 - **Oral exam map:** Q5, Q11, Q19 and Q20 filled in.
 - **Review fixes:** a double tap on Start could open two measurement screens (two sensor sessions); fixed with `router.navigate` instead of `push`, after checking expo-router's stack router source that navigate reuses the screen already on top. Also: screen-reader labels, darker disabled button, ScrollView for large text. Oral exam Q12 filled in.
+
+### 2026-12-11 – US-03.02: measurement session (Tyrone + Claude Code)
+- **Task given to the AI:** the whole story: Measurement type, recording with stop, results summary, background behaviour.
+- **Our decision:** option A: going to the background stops the measurement (alternative B, keep recording with a gap, rejected).
+- **What it produced:** pure `MeasurementRecorder` (6 tests, mutation caught), ViewModel states starting / recording / stopped / error with `stopMeasurement()`, AppState listener, a recording view (timer, live angles, Stop) and a results view (duration, readings, readings per second, Done). STYLE.md got the new file.
+- **AI self-correction:** its first version copied the whole recording 5×/s just to read the start time; it changed this to a local variable before review.
+- **Oral exam map:** Q7, Q8, Q10, Q16 filled in.
+- **Review fixes:** (1) the 3 s "no data" timer could fire after a stop and turn it into a false sensor error; (2) a stop before any reading would have shown a spinner forever. Fixed: timer returns early once stopped; zero readings → clear error. (3) `AppState` moved from the ViewModel into `src/services/AppBackgroundWatcher.ts` (STYLE.md: device APIs live in services). Oral exam Q14, Q17, Q18 filled in.
+- **Found on the phone (by us):** on iOS 26 the translucent header covered the top of the scrolling screens, and after fixing that (`contentInsetAdjustmentBehavior="automatic"`) the Home button fell below the screen edge. Fix: Home's text scrolls, the Start button is pinned to the bottom above the home indicator (safe-area inset). Neither showed up in typecheck, tests or code review; only the device check caught them.

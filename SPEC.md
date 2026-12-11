@@ -88,6 +88,13 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 - **Tests:** startsAtTheAccelerometerAngle, appliesTheComplementaryFormula, ignoresAccelerometerJumpsDuringFastMovement, pullsGyroscopeDriftBackToTheAccelerometer, restartsAfterAGap, restartsWhenTimeDoesNotMoveForward, startsOverAfterReset, skipsInvalidInputWithoutLosingHistory, usesTheDefaultAlphaWhenNoneIsGiven, rejectsAlphaOutsideZeroToOne.
 - **Requirements:** W-03.
 
+### MeasurementRecorder
+- **Purpose:** collects AnglePoints for one measurement (W-04) between start and stop (W-05).
+- **Input → output:** `start(nowMs)`, `add(point)` → true if kept, `stop(nowMs)`, `measurement()` → a copy or null.
+- **Edge cases:** points before start or after stop are ignored (late sensor callbacks); a second stop changes nothing; start clears the previous measurement; the returned copy can't change the recording.
+- **Tests:** recordsPointsWhileRecording, ignoresPointsAfterStop, ignoresPointsBeforeStart, startClearsThePreviousMeasurement, setsStartAndStopTimes, returnsACopyThatCannotChangeTheRecording.
+- **Requirements:** W-04, W-05.
+
 ### AngleProcessor
 - **Purpose:** wires both algorithms together: SensorReading → AnglePoint { timestampMs, algorithm1Degrees, algorithm2Degrees }.
 - **Input → output:** `process(reading)` in timestamp order; Δt comes from consecutive timestamps (ms → s); `reset()` resets both filters and the timestamp.
@@ -126,6 +133,9 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 | 2026-12-11 | Phone setup adds "screen facing outward" | The gyroscope needs a fixed rotation axis: raising the arm then turns the phone around x |
 | 2026-12-11 | Algorithm 2 uses the raw accelerometer angle as x1, not algorithm 1's output | The complementary filter smooths on its own; feeding it EWMA output would add lag twice and make the two algorithms dependent |
 | 2026-12-11 | Algorithm 2 restarts from the accelerometer angle after a gap > 0.5 s or a non-increasing timestamp | Integrating the gyroscope over a gap would be a guess |
+| 2026-12-11 | App going to the background stops the measurement; results up to that point are shown | iOS pauses the app and the sensors; a 10–30 s measurement doesn't need to survive that, and the data never has a hidden gap |
+| 2026-12-11 | Leaving the measurement screen while recording throws the recording away | Back means "cancel"; Stop is the way to keep a measurement |
+| 2026-12-11 | Recording rules in a pure `MeasurementRecorder` (models), points kept in a ref | Testable guard against late sensor callbacks; no re-render per reading |
 | 2026-12-11 | Raw accelerometer + gyroscope, not DeviceMotion | On iOS DeviceMotion's gravity is gyroscope-fused, which would leak into algorithm 1 |
 | 2026-12-04 | `@parcel/watcher`'s install script is denied in pnpm-workspace.yaml | pnpm 12 blocks install scripts; this one only compiles from source as a fallback and the prebuilt binary is installed |
 
@@ -147,10 +157,10 @@ The questions were written for the Bluetooth option. In our app (option B), "API
 ### State management
 | # | Question | Code location | Answer |
 |---|---|---|---|
-| Q7 | Where does the fetched sensor data live while the app is running? Show the declaration. | | |
-| Q8 | What happens to the displayed data when the user connect to a new senso? | | |
+| Q7 | Where does the fetched sensor data live while the app is running? Show the declaration. | `src/models/MeasurementRecorder.ts` (`anglePoints`), held in `useMeasurementViewModel` (`recorderRef`) | While recording, every AnglePoint is appended to `MeasurementRecorder.anglePoints`. The ViewModel keeps the recorder in a ref, not in React state, because ~50 points a second must not cause 50 re-renders; the screen gets the newest angle every 200 ms and the full Measurement once, at stop (`summary.measurement`). |
+| Q8 | What happens to the displayed data when the user connect to a new senso? | `useMeasurementViewModel` (effect creates new `AngleProcessor` + `MeasurementRecorder`), `MeasurementRecorder.start()` | Every visit to the measurement screen creates a new recorder and new filters, and `start()` empties the point list, so a new measurement never shows or keeps data from the previous one. Test: `startClearsThePreviousMeasurement`. |
 | Q9 | How does the UI know when new data has arrived? Trace the update from data layer to screen. | | |
-| Q10 | What state is preserved if the user leaves the app and returns? | | |
+| Q10 | What state is preserved if the user leaves the app and returns? | `useMeasurementViewModel`: `AppState` listener and effect cleanup | Going to the background stops the measurement (decision 2026-12-11): when you return you see the results up to that point, with a note. Leaving the measurement screen itself while recording throws the recording away. Nothing is stored on disk; the CSV export (EPIC 05) is how data is kept. |
 | Q11 | Where in the code is the loading state managed? How do you prevent the UI from showing stale data while a new request is in flight? | `useHomeViewModel` (`checking`), `useMeasurementViewModel` (`starting`) | Each ViewModel has a status: Home shows a spinner while `checking` and keeps the start button disabled; the measurement screen shows "Starting sensors…" until the first angle arrives. Stale data can't appear because every visit creates a new AngleProcessor and new state, so values from a previous measurement are never reused. |
 | Q12 | Can a race condition occur, and how do you guard against it? | `useMeasurementViewModel` (`isClosed`), `useHomeViewModel` (`isClosed`), `app/index.tsx` (`router.navigate`) | Three guards. (1) The sensor check is async: if the screen closes before it finishes, `isClosed` stops the late result from starting sensors or setting state. (2) A double tap on Start: `router.navigate` reuses the measurement screen if it is already on top, so two screens with two sensor sessions can't be opened (`push` would stack two). (3) Readings arrive ~50×/s but the screen copies only the newest one from a ref every 200 ms, so renders never pile up behind the sensor. |
 
@@ -158,11 +168,11 @@ The questions were written for the Bluetooth option. In our app (option B), "API
 | # | Question | Code location | Answer |
 |---|---|---|---|
 | Q13 | What does the app display if the bluetooth sensor request times out? | `src/viewmodels/useMeasurementViewModel.ts`: `FIRST_READING_TIMEOUT_MS` | If the sensors pass the availability check but no reading arrives within 3 s, the ViewModel stops them and switches to the error state, so the screen shows "The motion sensors are not sending any data" instead of loading forever. |
-| Q14 | Where do you distinguish between a bluetooth error and an API error response | | |
+| Q14 | Where do you distinguish between a bluetooth error and an API error response | `src/services/PhoneSensorSource.ts` (`SensorUnavailableError`), `catch` in `useHomeViewModel` / `useMeasurementViewModel` | The service throws its own typed error, `SensorUnavailableError`, which says which sensor is missing. The ViewModel's `catch` checks `instanceof SensorUnavailableError` and shows a message naming the sensor; anything else gets a general "could not be started" message. The "no data" timeout and "stopped before any readings" are separate states set by the ViewModel itself. (GPS errors join in EPIC 04.) |
 | Q15 | What happens if the user has no or losses bluetooth connection? | | |
-| Q16 | What happens if they connect to the sensor API it a second time, after having successfully loaded data before? | | |
-| Q17 | Where is the error state declared, and how does it flow to the UI? | | |
-| Q18 | What was the hardest error case to handle? Show the code. | | |
+| Q16 | What happens if they connect to the sensor API it a second time, after having successfully loaded data before? | `app/index.tsx` → new screen visit → `useMeasurementViewModel` effect | Starting a second measurement is a new visit to the measurement screen: a new PhoneSensorSource subscription, new filters and an empty recorder. The previous screen's cleanup already unsubscribed from the sensors, so there are never two sensor sessions at once. |
+| Q17 | Where is the error state declared, and how does it flow to the UI? | `useMeasurementViewModel`: `status` + `errorMessage` state; `app/measurement.tsx` renders `status === 'error'` | The error state is two pieces of ViewModel state: `status` ('starting' / 'recording' / 'stopped' / 'error') and `errorMessage`. Services throw, the ViewModel catches and sets both, and the screen only checks `status === 'error'` and shows the message. The View never decides what went wrong. |
+| Q18 | What was the hardest error case to handle? Show the code. | `useMeasurementViewModel`: `finishRecording()` and the first-reading timer | Stopping before the first reading arrived (e.g. the app goes to the background right after Start). Two bugs met here, found in code review: the 3 s "no data" timer still fired and turned a valid stop into a false sensor error, and with zero readings the screen would have shown a spinner forever. Fix: the timer returns early once recording has stopped, and a stop with zero readings becomes a clear error with a way back. |
 
 ### Architecture
 | # | Question | Code location | Answer |

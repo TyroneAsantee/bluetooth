@@ -53,12 +53,14 @@ Arrows only point down. A View never imports a service, and a Model never import
     │   ├── EwmaFilter.ts         #   algorithm 1's filter (W-02)
     │   ├── ComplementaryFilter.ts#   algorithm 2's filter (W-03)
     │   ├── AngleProcessor.ts     #   runs each reading through both algorithms → AnglePoint
+    │   ├── MeasurementRecorder.ts#   collects AnglePoints between start and stop (W-04, W-05)
     │   ├── csvFormatter.ts       #   turns a Measurement into CSV text
     │   └── __tests__/            #   one test file per file above
     │
     └── services/                 # Model: everything that talks to the device
         ├── PhoneSensorSource.ts  #   accelerometer + gyroscope (expo-sensors)
         ├── LocationTracker.ts    #   permission, position updates, no-fix detection (expo-location)
+        ├── AppBackgroundWatcher.ts#  tells when the app goes to the background (react-native AppState)
         └── CsvExporter.ts        #   writes the CSV file and opens the share sheet
 ```
 
