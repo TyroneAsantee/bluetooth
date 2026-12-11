@@ -4,11 +4,11 @@ import type { Vector3 } from '@/models/types';
 import { useMeasurementViewModel } from '@/viewmodels/useMeasurementViewModel';
 
 /**
- * Measurement screen. For now it shows the live sensor values so the sensors can be
- * checked on the phone; US-03.02 adds the live graph, stop, map and export.
+ * Measurement screen. For now it shows both algorithms' angles and the raw sensor values so
+ * they can be checked on the phone; US-03.02 adds the live graph, stop, map and export.
  */
 export default function MeasurementScreen() {
-  const { status, latestReading, errorMessage } = useMeasurementViewModel();
+  const { status, latestReading, latestAngle, errorMessage } = useMeasurementViewModel();
 
   if (status === 'error') {
     return (
@@ -18,7 +18,7 @@ export default function MeasurementScreen() {
     );
   }
 
-  if (status === 'starting' || latestReading === null) {
+  if (status === 'starting' || latestReading === null || latestAngle === null) {
     return (
       <View style={styles.container}>
         <Text>Starting sensors…</Text>
@@ -28,6 +28,18 @@ export default function MeasurementScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.angles}>
+        <View style={styles.angleColumn}>
+          <Text style={styles.label}>Algorithm 1</Text>
+          <Text style={styles.caption}>accelerometer + EWMA</Text>
+          <Text style={styles.angle}>{latestAngle.algorithm1Degrees.toFixed(0)}°</Text>
+        </View>
+        <View style={styles.angleColumn}>
+          <Text style={styles.label}>Algorithm 2</Text>
+          <Text style={styles.caption}>complementary filter</Text>
+          <Text style={styles.angle}>{latestAngle.algorithm2Degrees.toFixed(0)}°</Text>
+        </View>
+      </View>
       <Text style={styles.label}>Acceleration (g)</Text>
       <Text style={styles.values}>{formatVector(latestReading.acceleration, 2)}</Text>
       <Text style={styles.label}>Rotation (°/s)</Text>
@@ -51,6 +63,21 @@ const styles = StyleSheet.create({
   label: {
     marginTop: 16,
     fontWeight: '600',
+  },
+  angles: {
+    flexDirection: 'row',
+    gap: 32,
+  },
+  angleColumn: {
+    alignItems: 'center',
+  },
+  caption: {
+    fontSize: 12,
+  },
+  angle: {
+    fontSize: 56,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   values: {
     fontVariant: ['tabular-nums'],

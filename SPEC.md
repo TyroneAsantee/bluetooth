@@ -19,6 +19,8 @@ Source: Lab B:3 "Programming & Sensors" PDF on Canvas (not committed).
 
 The app measures shoulder elevation (abduction/adduction): arm along the body = 0°, arm parallel to the ground = 90°. The phone is strapped to the upper arm; a measurement lasts about 10–30 s.
 
+**Phone setup (used for every recording and the demo):** strapped to the outside of the upper arm, **top of the phone pointing toward the shoulder, screen facing outward** (away from the body). The phone's y axis then runs along the arm: arm hanging down reads y ≈ +1 g (0°), arm out to the side y ≈ 0 (90°). For algorithm 1, rotating the phone around the arm doesn't matter; algorithm 2 needs the screen facing outward, because raising the arm then turns the phone around its x axis (negative ω_x). Axes after PhoneSensorSource: x right, y top, z out of the screen; lying flat face up reads z ≈ +1 g on both iOS and Android.
+
 ### Architecture
 MVVM in three layers; arrows only point down. STYLE.md has the full rules and README.md (appendix B) describes the files.
 
@@ -57,6 +59,42 @@ Data flow: `PhoneSensorSource → SensorReading → AngleProcessor (algorithm 1 
 ## 4. Component specs
 Written before coding each component: purpose, inputs/outputs, edge cases, test ideas, requirement IDs.
 
+### elevationMath.accelerometerElevationDegrees
+- **Purpose:** algorithm 1's raw input: arm elevation from one accelerometer reading.
+- **Input → output:** acceleration (x, y, z) in g → angle in degrees, `atan2(√(x² + z²), y)`.
+- **Edge cases:** vector not 1 g long during movement (only direction counts); phone rotated around the arm (no effect); arm above horizontal gives > 90° (not clamped, the lab's range is 0–90°); all zeros (free fall) gives 0°.
+- **Tests:** returnsZeroDegreesWhenArmHangsDown, returnsNinetyDegreesWhenArmIsHorizontal, returnsFortyFiveDegreesHalfwayUp, returnsThirtyDegreesForAKnownTilt, ignoresVectorLength, ignoresRotationAroundTheArm.
+- **Requirements:** W-02.
+
+### EwmaFilter
+- **Purpose:** smooths algorithm 1's angle: `y(n) = α·x(n) + (1−α)·y(n−1)`.
+- **Input → output:** `filter(x)` returns y(n); `reset()` starts over for a new measurement.
+- **Choices:** first value passes through (no climb from 0); a NaN/Infinity input is skipped so one broken reading can't poison every later value; α = 0.1 (`EWMA_ALPHA`), ≈ 0.2 s averaging at 50 Hz, confirmed on the phone 2026-12-11 (steady when still, still follows the arm); α outside (0, 1] throws RangeError.
+- **Tests:** passesFirstValueThrough, appliesTheEwmaFormula, doesNotFilterWhenAlphaIsOne, approachesASteadyInput, startsOverAfterReset, usesTheDefaultAlphaWhenNoneIsGiven, skipsInvalidInputWithoutLosingHistory, rejectsAlphaOutsideZeroToOne.
+- **Requirements:** W-02.
+
+### elevationMath.gyroscopeAngleChangeDegrees
+- **Purpose:** algorithm 2's gyroscope input: how much the elevation changed since the previous reading.
+- **Input → output:** angular velocity (°/s) and Δt (s) → Δθ = −ω_x · Δt in degrees. The minus sign (`ELEVATION_ROTATION_SIGN`) follows from the phone setup: raising the arm is negative rotation around x. Confirmed on the phone 2026-12-11.
+- **Edge cases:** rotation around y (twisting the arm) or z is ignored; wrong mounting (screen facing the body) flips the sign.
+- **Tests:** returnsZeroWhenNotRotating, raisingTheArmGivesAPositiveChange, scalesWithElapsedTime, ignoresRotationAroundOtherAxes.
+- **Requirements:** W-03.
+
+### ComplementaryFilter
+- **Purpose:** algorithm 2: `y(n) = α·x1(n) + (1−α)·(y(n−1) + Δθ)`.
+- **Input → output:** raw accelerometer angle x1, gyroscope change Δθ, elapsed time → y(n); `reset()` for a new measurement.
+- **Choices:** x1 is the raw accelerometer angle, not algorithm 1's EWMA output (the filter smooths on its own; pre-smoothing would add lag twice). α = 0.02 by default (`COMPLEMENTARY_ALPHA`): the accelerometer pulls the angle back over ≈ 1 s at 50 Hz. Tuned on the phone 2026-12-11: kept at 0.02, because held still for 30 s it showed no visible drift and in a 1 s raise it followed faster and steadier than algorithm 1.
+- **Edge cases:** first reading starts at x1; Δt ≤ 0 or > 0.5 s (`MAX_READING_GAP_SECONDS`) restarts from x1 instead of integrating a guess; NaN/Infinity input is skipped.
+- **Tests:** startsAtTheAccelerometerAngle, appliesTheComplementaryFormula, ignoresAccelerometerJumpsDuringFastMovement, pullsGyroscopeDriftBackToTheAccelerometer, restartsAfterAGap, restartsWhenTimeDoesNotMoveForward, startsOverAfterReset, skipsInvalidInputWithoutLosingHistory, usesTheDefaultAlphaWhenNoneIsGiven, rejectsAlphaOutsideZeroToOne.
+- **Requirements:** W-03.
+
+### AngleProcessor
+- **Purpose:** wires both algorithms together: SensorReading → AnglePoint { timestampMs, algorithm1Degrees, algorithm2Degrees }.
+- **Input → output:** `process(reading)` in timestamp order; Δt comes from consecutive timestamps (ms → s); `reset()` resets both filters and the timestamp.
+- **Edge cases:** a reading with a NaN/Infinity timestamp doesn't replace the previous timestamp, so algorithm 2 can't freeze.
+- **Tests:** returnsBothAlgorithmsWithTheTimestamp, feedsTheGyroscopeChangeIntoAlgorithmTwo, recoversFromABrokenTimestamp, startsOverAfterReset.
+- **Requirements:** W-02, W-03, W-04.
+
 <!-- ### ComponentName
 - Purpose:
 - Inputs / outputs:
@@ -83,6 +121,12 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 | 2026-12-04 | Screens live in root `app/`, not the SDK 58 template's `src/app/` | Matches STYLE.md; Expo Router supports both; checked with an iOS bundle |
 | 2026-12-04 | Only the Expo packages we use are installed (template's animation, gesture, web and icon packages removed) | Every dependency is one we can explain |
 | 2026-12-04 | Testing: Jest unit tests for `src/models/` on the Mac; everything else checked on the iPhone with written steps | Tests cover pure logic; phone runner possible later if the teacher requires it (tests use only describe/it/expect with toBe, toBeCloseTo, toEqual) |
+| 2026-12-11 | Phone setup: upper arm, top toward the shoulder (section 2) | Lab says "strap to the arm" without orientation; with the top toward the shoulder the formula needs no sign flip. Holding it in the hand was considered for development but adds wrist/elbow error and more acceleration noise |
+| 2026-12-11 | Algorithm 1 angle uses `atan2(√(x² + z²), y)`, not acos or a single axis | Works for any rotation around the arm and any vector length; accurate near 0° and 90° |
+| 2026-12-11 | Phone setup adds "screen facing outward" | The gyroscope needs a fixed rotation axis: raising the arm then turns the phone around x |
+| 2026-12-11 | Algorithm 2 uses the raw accelerometer angle as x1, not algorithm 1's output | The complementary filter smooths on its own; feeding it EWMA output would add lag twice and make the two algorithms dependent |
+| 2026-12-11 | Algorithm 2 restarts from the accelerometer angle after a gap > 0.5 s or a non-increasing timestamp | Integrating the gyroscope over a gap would be a guess |
+| 2026-12-11 | Raw accelerometer + gyroscope, not DeviceMotion | On iOS DeviceMotion's gravity is gyroscope-fused, which would leak into algorithm 1 |
 | 2026-12-04 | `@parcel/watcher`'s install script is denied in pnpm-workspace.yaml | pnpm 12 blocks install scripts; this one only compiles from source as a fallback and the prebuilt binary is installed |
 
 ## 7. Oral exam map
@@ -93,7 +137,7 @@ Filled in as components are completed: where the code is, and a short answer we 
 | Q1 | Function that makes the API/sensor request | `src/services/PhoneSensorSource.ts`: `start()` | `start()` subscribes to the accelerometer and gyroscope (expo-sensors) at 20 ms intervals. It returns nothing; instead it calls the listener with one `SensorReading` per accelerometer update. `ensureAvailable()` is called first and throws `SensorUnavailableError` if a sensor is missing. |
 | Q2 | Parsing sensor data into the data model | `PhoneSensorSource.toSensorReading()`, type in `src/models/types.ts` | The latest gyroscope value is paired with each accelerometer value. Acceleration stays in g but is sign-flipped on iOS so both platforms read +1 g face up; rotation goes from rad/s to °/s; the sensor's since-boot timestamp becomes wall-clock ms so it lines up with GPS times. |
 | Q3 | Fields used vs ignored | `PhoneSensorSource.ts` | We use x, y, z and timestamp from the raw accelerometer and gyroscope. We ignore DeviceMotion, even though it gives both in one event, because on iOS its gravity is already fused with the gyroscope; that would mix gyro data into algorithm 1 and spoil the comparison. |
-| Q4 | Response missing an expected field | | |
+| Q4 | Response missing an expected field | `src/models/EwmaFilter.ts`: `filter()`; test `skipsInvalidInputWithoutLosingHistory` | A broken sensor value (NaN or Infinity) is skipped by the filter and the last good angle is kept; otherwise one bad value would stay in the filter's memory and every later angle would be NaN. Expo's sensor types always contain x, y, z and timestamp, so a missing field would be caught by TypeScript at compile time. |
 | Q5 | Data flow from user action to screen | | |
 | Q6 | Caching / what is stored locally | | |
 | Q7 | Where sensor data lives while running | | |
@@ -110,14 +154,14 @@ Filled in as components are completed: where the code is, and a short answer we 
 | Q18 | Hardest error case | | |
 | Q19 | MVVM layers | | |
 | Q20 | Why the call is not made from the View | | |
-| Q21 | Testable logic separated from UI | | |
+| Q21 | Testable logic separated from UI | `src/models/elevationMath.ts`, `src/models/EwmaFilter.ts`, tests in `src/models/__tests__/` | The maths lives in `src/models/`: plain TypeScript with no React or Expo imports, so Jest can test it with made-up vectors, no phone needed. The ViewModel only calls it. What made it easy: PhoneSensorSource converts units before emitting, so the models get clean numbers. |
 | Q22 | Navigation, and why the ViewModel doesn't navigate | `app/_layout.tsx` (Stack), `app/index.tsx` (`router.push('/measurement')`) | Expo Router is file-based: every file in `app/` is a screen, and `_layout.tsx` wraps them in a Stack with titles. The screen calls `router.push`, not the ViewModel, so the ViewModel only holds state and actions, has no UI dependency and can be reasoned about on its own; typed routes make a wrong route name a type error. |
-| Q23 | One requirement ID mapped to code | | |
+| Q23 | One requirement ID mapped to code | W-03 → `src/models/ComplementaryFilter.ts` (`filter()`), `elevationMath.gyroscopeAngleChangeDegrees`, wired in `AngleProcessor.process()` | W-03's formula `α·x1 + (1−α)·(y(n−1) + ω·Δt)` is the one line in `ComplementaryFilter.filter()`; x1 comes from `accelerometerElevationDegrees`, ω·Δt from `gyroscopeAngleChangeDegrees`. The "no drift" part is tested by `pullsGyroscopeDriftBackToTheAccelerometer`, "follows a quick movement" by `ignoresAccelerometerJumpsDuringFastMovement`. |
 | Q24 | Architecture changes for other sensor data | | |
 | Q25 | A function the AI helped write | | |
 | Q26 | AI meta-instructions and one requirement | | |
-| Q27 | Where we pushed back on the AI | | |
-| Q28 | How AI code was verified (test case) | | |
+| Q27 | Where we pushed back on the AI | SPEC.md section 2 (phone setup), decision log 2026-12-11 | The AI proposed "top of the phone toward the hand" (readable screen, works hand-held). We asked why not toward the shoulder; it confirmed either works with only a sign change, and we chose the shoulder: no minus sign in algorithm 1's formula (`atan2(√(x² + z²), y)`); the gyroscope step then needs one (`−ω_x`), handled by one named constant. Earlier we also asked whether the phone could just be held; the AI showed the lab says strap it and why holding adds error. |
+| Q28 | How AI code was verified (test case) | `src/models/__tests__/EwmaFilter.test.ts`: `appliesTheEwmaFormula` | We checked the formula by hand (0.1·10 + 0.9·0 = 1, then 1.9) and wrote those numbers into the test. Then mutation testing: swapping α and (1−α) in EwmaFilter made 3 tests fail, so the tests really catch a wrong formula. Plus the check on the phone: arm down ≈ 0°, arm out ≈ 90°. |
 | Q29 | Most effective prompt | | |
 | Q30 | What we would do differently (opening question) | | |
 

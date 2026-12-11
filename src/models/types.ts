@@ -17,3 +17,13 @@ export interface SensorReading {
   /** Angular velocity around each axis, in degrees per second. */
   angularVelocity: Vector3;
 }
+
+/** Both algorithms' elevation for one sensor reading. Angles in degrees: 0° = arm down, 90° = arm out. */
+export interface AnglePoint {
+  /** Same clock as SensorReading.timestampMs. */
+  timestampMs: number;
+  /** Algorithm 1: accelerometer angle smoothed with EWMA (W-02). */
+  algorithm1Degrees: number;
+  /** Algorithm 2: complementary filter of accelerometer and gyroscope (W-03). */
+  algorithm2Degrees: number;
+}

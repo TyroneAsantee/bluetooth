@@ -64,3 +64,17 @@
   - iOS reports gravity as −1 g face up, Android as +1 g; the service flips iOS so the rest of the code sees one convention.
 - **Design choices:** raw accelerometer + gyroscope instead of DeviceMotion (on iOS its gravity is gyroscope-fused, which would leak into algorithm 1); emit on each accelerometer update with the latest gyroscope value; the screen refreshes 5×/s instead of 50×/s; a guard stops a late availability check from starting sensors after the screen closed.
 - **Verified:** typecheck, Jest, iOS bundle. Device check pending.
+
+### 2026-12-11 – US-02.02: algorithm 1 (Tyrone + Claude Code)
+- **Task given to the AI:** the whole story: component specs, phone setup, `elevationMath`, `EwmaFilter`, unit + mutation tests, and the angle on the measurement screen.
+- **Discussion before coding (our input):** we asked whether the phone could just be held in the hand. The AI quoted the lab ("strap their phone … to their arm"), and explained the cost: wrist/elbow error and ~3× more acceleration at the hand in the quick movement. We then questioned its proposal that the top of the phone point toward the hand and chose **toward the shoulder** (no sign flip in the formula). The AI pointed out the same choice fixes a sign in algorithm 2's gyroscope part.
+- **What it produced:** `atan2(√(x² + z²), y)` (works for any rotation around the arm), EWMA with first value passing through and α = 0.1 as a named constant, 13 tests, two mutations (both caught, 3 failing tests each).
+- **To check ourselves:** the EWMA numbers in `appliesTheEwmaFormula` were worked out by hand (1, then 1.9).
+
+### 2026-12-11 – US-02.03: algorithm 2, complementary filter (Tyrone + Claude Code)
+- **Task given to the AI:** the whole story: gyroscope step, ComplementaryFilter, AngleProcessor, tests + mutations, both angles on screen for tuning.
+- **Our decision:** setup extended with "screen facing outward" so the gyroscope's rotation axis is fixed (x).
+- **What it produced:** Δθ = −ω_x·Δt (sign derived on paper, to be confirmed on the phone), complementary filter with α = 0.02, restart on gaps > 0.5 s, AngleProcessor wiring both algorithms; 31 tests in total, three mutations all caught.
+- **AI mistake:** its first "fast movement" test assumed the accelerometer reads 0° during the whole raise; the test failed because the filter (correctly) drifted toward that wrong value. The AI recognised the test was unrealistic and replaced it with ±20° accelerometer jumps around the true angle.
+- **Still to do ourselves:** tune α on the phone (30 s still, 1 s quick raise) and record the final value and why.
+- **Phone check (2026-12-11):** sign correct (both angles rise together), no drift in 30 s, algorithm 2 faster and calmer in the quick raise and when shaking the arm. α = 0.02 kept; EWMA α = 0.1 kept.
