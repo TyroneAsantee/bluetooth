@@ -130,40 +130,59 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 | 2026-12-04 | `@parcel/watcher`'s install script is denied in pnpm-workspace.yaml | pnpm 12 blocks install scripts; this one only compiles from source as a fallback and the prebuilt binary is installed |
 
 ## 7. Oral exam map
-Filled in as components are completed: where the code is, and a short answer we can read aloud at the presentation. The opening question is always Q30.
+Questions copied word for word from the lab PDF, grouped under its headings. Filled in as components are completed: where the code is, and a short answer we can read aloud at the presentation. The opening question is always Q30.
 
-| # | Topic | Code location | Answer |
+The questions were written for the Bluetooth option. In our app (option B), "API request", "bluetooth" and "connect" map to the phone's sensors (PhoneSensorSource) and GPS (LocationTracker); a lost connection maps to location permission and GPS fix.
+
+### APIs & bluetooth
+| # | Question | Code location | Answer |
 |---|---|---|---|
-| Q1 | Function that makes the API/sensor request | `src/services/PhoneSensorSource.ts`: `start()` | `start()` subscribes to the accelerometer and gyroscope (expo-sensors) at 20 ms intervals. It returns nothing; instead it calls the listener with one `SensorReading` per accelerometer update. `ensureAvailable()` is called first and throws `SensorUnavailableError` if a sensor is missing. |
-| Q2 | Parsing sensor data into the data model | `PhoneSensorSource.toSensorReading()`, type in `src/models/types.ts` | The latest gyroscope value is paired with each accelerometer value. Acceleration stays in g but is sign-flipped on iOS so both platforms read +1 g face up; rotation goes from rad/s to °/s; the sensor's since-boot timestamp becomes wall-clock ms so it lines up with GPS times. |
-| Q3 | Fields used vs ignored | `PhoneSensorSource.ts` | We use x, y, z and timestamp from the raw accelerometer and gyroscope. We ignore DeviceMotion, even though it gives both in one event, because on iOS its gravity is already fused with the gyroscope; that would mix gyro data into algorithm 1 and spoil the comparison. |
-| Q4 | Response missing an expected field | `src/models/EwmaFilter.ts`: `filter()`; test `skipsInvalidInputWithoutLosingHistory` | A broken sensor value (NaN or Infinity) is skipped by the filter and the last good angle is kept; otherwise one bad value would stay in the filter's memory and every later angle would be NaN. Expo's sensor types always contain x, y, z and timestamp, so a missing field would be caught by TypeScript at compile time. |
-| Q5 | Data flow from user action to screen | | |
-| Q6 | Caching / what is stored locally | | |
-| Q7 | Where sensor data lives while running | | |
-| Q8 | Displayed data when starting a new connection/measurement | | |
-| Q9 | How the UI learns about new data | | |
-| Q10 | State preserved when leaving and returning | | |
-| Q11 | Loading state and avoiding stale data | | |
-| Q12 | Race conditions and guards | | |
-| Q13 | What is shown on a timeout | `src/viewmodels/useMeasurementViewModel.ts`: `FIRST_READING_TIMEOUT_MS` | If the sensors pass the availability check but no reading arrives within 3 s, the ViewModel stops them and switches to the error state, so the screen shows "The motion sensors are not sending any data" instead of loading forever. |
-| Q14 | Distinguishing error types | | |
-| Q15 | No or lost connection (here: permission / GPS fix) | | |
-| Q16 | Connecting a second time | | |
-| Q17 | Error state declaration and flow to UI | | |
-| Q18 | Hardest error case | | |
-| Q19 | MVVM layers | | |
-| Q20 | Why the call is not made from the View | | |
-| Q21 | Testable logic separated from UI | `src/models/elevationMath.ts`, `src/models/EwmaFilter.ts`, tests in `src/models/__tests__/` | The maths lives in `src/models/`: plain TypeScript with no React or Expo imports, so Jest can test it with made-up vectors, no phone needed. The ViewModel only calls it. What made it easy: PhoneSensorSource converts units before emitting, so the models get clean numbers. |
-| Q22 | Navigation, and why the ViewModel doesn't navigate | `app/_layout.tsx` (Stack), `app/index.tsx` (`router.push('/measurement')`) | Expo Router is file-based: every file in `app/` is a screen, and `_layout.tsx` wraps them in a Stack with titles. The screen calls `router.push`, not the ViewModel, so the ViewModel only holds state and actions, has no UI dependency and can be reasoned about on its own; typed routes make a wrong route name a type error. |
-| Q23 | One requirement ID mapped to code | W-03 → `src/models/ComplementaryFilter.ts` (`filter()`), `elevationMath.gyroscopeAngleChangeDegrees`, wired in `AngleProcessor.process()` | W-03's formula `α·x1 + (1−α)·(y(n−1) + ω·Δt)` is the one line in `ComplementaryFilter.filter()`; x1 comes from `accelerometerElevationDegrees`, ω·Δt from `gyroscopeAngleChangeDegrees`. The "no drift" part is tested by `pullsGyroscopeDriftBackToTheAccelerometer`, "follows a quick movement" by `ignoresAccelerometerJumpsDuringFastMovement`. |
-| Q24 | Architecture changes for other sensor data | | |
-| Q25 | A function the AI helped write | | |
-| Q26 | AI meta-instructions and one requirement | | |
-| Q27 | Where we pushed back on the AI | SPEC.md section 2 (phone setup), decision log 2026-12-11 | The AI proposed "top of the phone toward the hand" (readable screen, works hand-held). We asked why not toward the shoulder; it confirmed either works with only a sign change, and we chose the shoulder: no minus sign in algorithm 1's formula (`atan2(√(x² + z²), y)`); the gyroscope step then needs one (`−ω_x`), handled by one named constant. Earlier we also asked whether the phone could just be held; the AI showed the lab says strap it and why holding adds error. |
-| Q28 | How AI code was verified (test case) | `src/models/__tests__/EwmaFilter.test.ts`: `appliesTheEwmaFormula` | We checked the formula by hand (0.1·10 + 0.9·0 = 1, then 1.9) and wrote those numbers into the test. Then mutation testing: swapping α and (1−α) in EwmaFilter made 3 tests fail, so the tests really catch a wrong formula. Plus the check on the phone: arm down ≈ 0°, arm out ≈ 90°. |
-| Q29 | Most effective prompt | | |
-| Q30 | What we would do differently (opening question) | | |
+| Q1 | Walk through the function that makes the API request. Where is it, and what does it return? | `src/services/PhoneSensorSource.ts`: `start()` | `start()` subscribes to the accelerometer and gyroscope (expo-sensors) at 20 ms intervals. It returns nothing; instead it calls the listener with one `SensorReading` per accelerometer update. `ensureAvailable()` is called first and throws `SensorUnavailableError` if a sensor is missing. |
+| Q2 | How is the sensor data parsed into your data model? Show the parsing code. | `PhoneSensorSource.toSensorReading()`, type in `src/models/types.ts` | The latest gyroscope value is paired with each accelerometer value. Acceleration stays in g but is sign-flipped on iOS so both platforms read +1 g face up; rotation goes from rad/s to °/s; the sensor's since-boot timestamp becomes wall-clock ms so it lines up with GPS times. |
+| Q3 | What fields from the API response does your app use, and what does it ignore? Why those? | `PhoneSensorSource.ts` | We use x, y, z and timestamp from the raw accelerometer and gyroscope. We ignore DeviceMotion, even though it gives both in one event, because on iOS its gravity is already fused with the gyroscope; that would mix gyro data into algorithm 1 and spoil the comparison. |
+| Q4 | What happens if the API returns is successful but it is missing a field your model expects? | `src/models/EwmaFilter.ts`: `filter()`; test `skipsInvalidInputWithoutLosingHistory` | A broken sensor value (NaN or Infinity) is skipped by the filter and the last good angle is kept; otherwise one bad value would stay in the filter's memory and every later angle would be NaN. Expo's sensor types always contain x, y, z and timestamp, so a missing field would be caught by TypeScript at compile time. |
+| Q5 | Trace a complete data flow from the user pressing “connect” to the data appearing on screen. | | |
+| Q6 | How does your app handle caching — what is stored locally, and when is it refreshed? | | |
+
+### State management
+| # | Question | Code location | Answer |
+|---|---|---|---|
+| Q7 | Where does the fetched sensor data live while the app is running? Show the declaration. | | |
+| Q8 | What happens to the displayed data when the user connect to a new senso? | | |
+| Q9 | How does the UI know when new data has arrived? Trace the update from data layer to screen. | | |
+| Q10 | What state is preserved if the user leaves the app and returns? | | |
+| Q11 | Where in the code is the loading state managed? How do you prevent the UI from showing stale data while a new request is in flight? | | |
+| Q12 | Can a race condition occur, and how do you guard against it? | | |
+
+### Error handling
+| # | Question | Code location | Answer |
+|---|---|---|---|
+| Q13 | What does the app display if the bluetooth sensor request times out? | `src/viewmodels/useMeasurementViewModel.ts`: `FIRST_READING_TIMEOUT_MS` | If the sensors pass the availability check but no reading arrives within 3 s, the ViewModel stops them and switches to the error state, so the screen shows "The motion sensors are not sending any data" instead of loading forever. |
+| Q14 | Where do you distinguish between a bluetooth error and an API error response | | |
+| Q15 | What happens if the user has no or losses bluetooth connection? | | |
+| Q16 | What happens if they connect to the sensor API it a second time, after having successfully loaded data before? | | |
+| Q17 | Where is the error state declared, and how does it flow to the UI? | | |
+| Q18 | What was the hardest error case to handle? Show the code. | | |
+
+### Architecture
+| # | Question | Code location | Answer |
+|---|---|---|---|
+| Q19 | Show the MVVM layers in your code: what belongs to the View, what to the ViewModel, what to the Model/Repository? | | |
+| Q20 | Why is the bluetoothcall not made directly from the View? | | |
+| Q21 | Where in the code is testable logic separated from UI code? What made that separation easy or hard? | `src/models/elevationMath.ts`, `src/models/EwmaFilter.ts`, tests in `src/models/__tests__/` | The maths lives in `src/models/`: plain TypeScript with no React or Expo imports, so Jest can test it with made-up vectors, no phone needed. The ViewModel only calls it. What made it easy: PhoneSensorSource converts units before emitting, so the models get clean numbers. |
+| Q22 | How does navigation between screens work? Why does the ViewModel not navigate itself? | `app/_layout.tsx` (Stack), `app/index.tsx` (`router.push('/measurement')`) | Expo Router is file-based: every file in `app/` is a screen, and `_layout.tsx` wraps them in a Stack with titles. The screen calls `router.push`, not the ViewModel, so the ViewModel only holds state and actions, has no UI dependency and can be reasoned about on its own; typed routes make a wrong route name a type error. |
+| Q23 | Open SPEC.md. Walk through how one requirement ID maps to the code that implements it. | W-03 → `src/models/ComplementaryFilter.ts` (`filter()`), `elevationMath.gyroscopeAngleChangeDegrees`, wired in `AngleProcessor.process()` | W-03's formula `α·x1 + (1−α)·(y(n−1) + ω·Δt)` is the one line in `ComplementaryFilter.filter()`; x1 comes from `accelerometerElevationDegrees`, ω·Δt from `gyroscopeAngleChangeDegrees`. The "no drift" part is tested by `pullsGyroscopeDriftBackToTheAccelerometer`, "follows a quick movement" by `ignoresAccelerometerJumpsDuringFastMovement`. |
+| Q24 | What would you change about your architecture if you had to GPS or other sensor data? | | |
+
+### AI & LLM usage
+| # | Question | Code location | Answer |
+|---|---|---|---|
+| Q25 | Show a function the AI helped you write. Explain it line by line in your own words. | | |
+| Q26 | Open SPEC.md and show us the AI meta-instructions at the top. Walk us through one requirement and find the code that implements it. | | |
+| Q27 | Where did the AI suggest something you pushed back on or changed? What was your reasoning? | SPEC.md section 2 (phone setup), decision log 2026-12-11 | The AI proposed "top of the phone toward the hand" (readable screen, works hand-held). We asked why not toward the shoulder; it confirmed either works with only a sign change, and we chose the shoulder: no minus sign in algorithm 1's formula (`atan2(√(x² + z²), y)`); the gyroscope step then needs one (`−ω_x`), handled by one named constant. Earlier we also asked whether the phone could just be held; the AI showed the lab says strap it and why holding adds error. |
+| Q28 | How did you verify that AI-generated code actually works correctly? Show a test case. | `src/models/__tests__/EwmaFilter.test.ts`: `appliesTheEwmaFormula` | We checked the formula by hand (0.1·10 + 0.9·0 = 1, then 1.9) and wrote those numbers into the test. Then mutation testing: swapping α and (1−α) in EwmaFilter made 3 tests fail, so the tests really catch a wrong formula. Plus the check on the phone: arm down ≈ 0°, arm out ≈ 90°. |
+| Q29 | What was the most effective prompt you wrote during this lab? What made it work? | | |
+| Q30 | If you were starting this lab again with the same AI tools, what would you do differently? | | |
 
 ## 8. Plan and status
 Backlog: Linear project "BlueTooth" (team NIT).
