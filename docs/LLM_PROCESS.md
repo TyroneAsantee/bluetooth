@@ -56,3 +56,11 @@
   - pnpm 12 refused to finish because `@parcel/watcher` (pulled in by Jest) has an install script. Its script only compiles from source as a fallback and the prebuilt Mac binary is installed, so we denied it in `pnpm-workspace.yaml`.
   - TypeScript 6 no longer loads `@types/*` automatically, so `describe`/`it`/`expect` were unknown until `"types": ["jest"]` was added to tsconfig.json.
 - **Decision:** tests on the phone are possible (same test files + a ~50-line runner on a dev-only screen) but we skip it: our tests cover pure logic, and the app itself is checked on the iPhone after every task. Revisit only if the teacher says Jest on the Mac doesn't count.
+
+### 2026-12-11 – US-02.01: read accelerometer and gyroscope (Tyrone + Claude Code)
+- **Task given to the AI:** the whole story at once: `SensorReading` type, `PhoneSensorSource` service (start, stop, unit conversion, sensor-unavailable error), and a first `useMeasurementViewModel` that shows live values on the measurement screen.
+- **What the AI checked first:** instead of trusting its memory, it read the installed expo-sensors source (Swift and Kotlin). Findings that changed the code:
+  - Timestamps are seconds since the phone booted, not clock time; converted to wall-clock ms once, so readings can be matched with GPS times later.
+  - iOS reports gravity as −1 g face up, Android as +1 g; the service flips iOS so the rest of the code sees one convention.
+- **Design choices:** raw accelerometer + gyroscope instead of DeviceMotion (on iOS its gravity is gyroscope-fused, which would leak into algorithm 1); emit on each accelerometer update with the latest gyroscope value; the screen refreshes 5×/s instead of 50×/s; a guard stops a late availability check from starting sensors after the screen closed.
+- **Verified:** typecheck, Jest, iOS bundle. Device check pending.

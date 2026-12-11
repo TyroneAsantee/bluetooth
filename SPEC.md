@@ -90,9 +90,9 @@ Filled in as components are completed: where the code is, and a short answer we 
 
 | # | Topic | Code location | Answer |
 |---|---|---|---|
-| Q1 | Function that makes the API/sensor request | | |
-| Q2 | Parsing sensor data into the data model | | |
-| Q3 | Fields used vs ignored | | |
+| Q1 | Function that makes the API/sensor request | `src/services/PhoneSensorSource.ts`: `start()` | `start()` subscribes to the accelerometer and gyroscope (expo-sensors) at 20 ms intervals. It returns nothing; instead it calls the listener with one `SensorReading` per accelerometer update. `ensureAvailable()` is called first and throws `SensorUnavailableError` if a sensor is missing. |
+| Q2 | Parsing sensor data into the data model | `PhoneSensorSource.toSensorReading()`, type in `src/models/types.ts` | The latest gyroscope value is paired with each accelerometer value. Acceleration stays in g but is sign-flipped on iOS so both platforms read +1 g face up; rotation goes from rad/s to °/s; the sensor's since-boot timestamp becomes wall-clock ms so it lines up with GPS times. |
+| Q3 | Fields used vs ignored | `PhoneSensorSource.ts` | We use x, y, z and timestamp from the raw accelerometer and gyroscope. We ignore DeviceMotion, even though it gives both in one event, because on iOS its gravity is already fused with the gyroscope; that would mix gyro data into algorithm 1 and spoil the comparison. |
 | Q4 | Response missing an expected field | | |
 | Q5 | Data flow from user action to screen | | |
 | Q6 | Caching / what is stored locally | | |
@@ -102,7 +102,7 @@ Filled in as components are completed: where the code is, and a short answer we 
 | Q10 | State preserved when leaving and returning | | |
 | Q11 | Loading state and avoiding stale data | | |
 | Q12 | Race conditions and guards | | |
-| Q13 | What is shown on a timeout | | |
+| Q13 | What is shown on a timeout | `src/viewmodels/useMeasurementViewModel.ts`: `FIRST_READING_TIMEOUT_MS` | If the sensors pass the availability check but no reading arrives within 3 s, the ViewModel stops them and switches to the error state, so the screen shows "The motion sensors are not sending any data" instead of loading forever. |
 | Q14 | Distinguishing error types | | |
 | Q15 | No or lost connection (here: permission / GPS fix) | | |
 | Q16 | Connecting a second time | | |

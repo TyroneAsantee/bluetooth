@@ -1,0 +1,19 @@
+/** A value along the phone's three axes: x to the right, y to the top, z out of the screen. */
+export interface Vector3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * One combined reading from the phone's accelerometer and gyroscope.
+ * Produced by PhoneSensorSource, which converts the units before emitting.
+ */
+export interface SensorReading {
+  /** Wall-clock time in milliseconds since 1970 (same clock as GPS positions). */
+  timestampMs: number;
+  /** Acceleration including gravity, in g. Lying flat face up reads about (0, 0, +1). */
+  acceleration: Vector3;
+  /** Angular velocity around each axis, in degrees per second. */
+  angularVelocity: Vector3;
+}
