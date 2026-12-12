@@ -61,7 +61,7 @@ Arrows only point down. A View never imports a service, and a Model never import
     └── services/                 # Model: everything that talks to the device
         ├── PhoneSensorSource.ts  #   accelerometer + gyroscope (expo-sensors)
         ├── LocationTracker.ts    #   permission, position updates, no-fix detection (expo-location)
-        ├── AppBackgroundWatcher.ts#  tells when the app goes to the background (react-native AppState)
+        ├── AppLifecycleWatcher.ts#   tells when the app goes to the background or comes back (react-native AppState)
         └── CsvExporter.ts        #   writes the CSV file and opens the share sheet
 ```
 

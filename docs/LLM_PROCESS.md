@@ -99,3 +99,10 @@
 - **Our decision:** draw the graph ourselves with react-native-svg (allowed in CONTEXT.md) instead of a chart library (external, not allowed); closes the open question in SPEC section 5.
 - **What it produced:** pure `graphGeometry.ts` (10 tests, mutation caught) that maps time and angle to pixels and thins long recordings; `AngleGraph` component with gridlines, axis labels, two coloured lines and a legend; the ViewModel passes a new copy of the points every 200 ms.
 - **Oral exam map:** Q9 filled in.
+
+### 2026-12-12 – US-04.01: location permission (Tyrone + Claude Code)
+- **Task given to the AI:** the whole story: expo-location, permission states, the Home location card, asking at the first Start.
+- **Our decision:** ask at the first Start (not with a separate button); measuring starts whatever the answer.
+- **What it produced:** `LocationTracker` (getPermission, requestPermission, openSettings), `AppLifecycleWatcher` (renamed from AppBackgroundWatcher, now also tells when the app comes back), Home location card for not asked / granted / denied, app.json permission text with "Always" and motion keys switched off. The AI regenerated the iOS project and checked Info.plist itself.
+- **Oral exam map:** Q15 filled in (permission part).
+- **Review fixes:** a ref guard so two taps in one frame can't ask twice; `LocationPermission` moved to `models/types.ts` so the Home screen no longer imports from a service (STYLE.md); Android's "may ask again" after a first denial now counts as not asked.

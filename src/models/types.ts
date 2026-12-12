@@ -37,3 +37,11 @@ export interface Measurement {
   /** Both algorithms' angles for every sensor reading, in time order. */
   anglePoints: AnglePoint[];
 }
+
+/**
+ * Where the location permission stands (W-10):
+ * - notAsked: the system dialog hasn't been answered yet (or, on Android, may be shown again),
+ * - granted: "While Using the App" (or Android's equivalent),
+ * - denied: refused; on iOS the dialog is never shown again, only Settings can change it.
+ */
+export type LocationPermission = 'notAsked' | 'granted' | 'denied';

@@ -14,3 +14,18 @@ export function watchAppGoingToBackground(onBackground: () => void): () => void 
   });
   return () => subscription.remove();
 }
+
+/**
+ * Calls `onForeground` whenever the app becomes active again, for example after the
+ * user changed a permission in iOS Settings and came back.
+ *
+ * @returns A function that stops watching.
+ */
+export function watchAppReturningToForeground(onForeground: () => void): () => void {
+  const subscription = AppState.addEventListener('change', (appState) => {
+    if (appState === 'active') {
+      onForeground();
+    }
+  });
+  return () => subscription.remove();
+}

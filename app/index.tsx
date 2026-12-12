@@ -2,14 +2,23 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { LocationPermission } from '@/models/types';
 import { useHomeViewModel } from '@/viewmodels/useHomeViewModel';
 
 /**
- * Home screen (W-01): explains the phone setup and starts a measurement with the
- * phone's internal sensors. Styling is replaced by theme.ts in EPIC 06.
+ * Home screen (W-01): explains the phone setup, shows the location permission (W-10)
+ * and starts a measurement with the phone's internal sensors.
+ * Styling is replaced by theme.ts in EPIC 06.
  */
 export default function HomeScreen() {
-  const { sensorStatus, unavailableMessage, canStartMeasurement } = useHomeViewModel();
+  const {
+    sensorStatus,
+    unavailableMessage,
+    locationPermission,
+    canStartMeasurement,
+    startMeasurement,
+    openLocationSettings,
+  } = useHomeViewModel();
   const safeArea = useSafeAreaInsets();
 
   return (
@@ -29,6 +38,10 @@ export default function HomeScreen() {
           <Text style={styles.body}>• Top of the phone toward your shoulder.</Text>
           <Text style={styles.body}>• Screen facing outward, away from your body.</Text>
         </View>
+
+        {locationPermission !== null && (
+          <LocationCard permission={locationPermission} onOpenSettings={openLocationSettings} />
+        )}
       </ScrollView>
 
       <View style={[styles.action, { paddingBottom: safeArea.bottom + 16 }]}>
@@ -50,9 +63,14 @@ export default function HomeScreen() {
             accessibilityRole="button"
             accessibilityState={{ disabled: !canStartMeasurement }}
             disabled={!canStartMeasurement}
-            // navigate (not push): a double tap can't open two measurement screens,
-            // each with its own sensor session.
-            onPress={() => router.navigate('/measurement')}
+            onPress={() => {
+              // First Start: the ViewModel shows the location dialog; measuring starts whatever the answer.
+              startMeasurement()
+                // navigate (not push): even so, a second tap can't open two measurement screens.
+                .then(() => router.navigate('/measurement'))
+                // Rejected = a start was already running (double tap); that one navigates.
+                .catch(() => undefined);
+            }}
             style={({ pressed }) => [
               styles.button,
               !canStartMeasurement && styles.buttonDisabled,
@@ -63,6 +81,49 @@ export default function HomeScreen() {
           </Pressable>
         )}
       </View>
+    </View>
+  );
+}
+
+/** The location permission card: one designed message per state (W-10). */
+function LocationCard({
+  permission,
+  onOpenSettings,
+}: {
+  permission: LocationPermission;
+  onOpenSettings: () => void;
+}) {
+  if (permission === 'granted') {
+    return (
+      <View style={[styles.locationCard, styles.locationGranted]}>
+        <Text style={styles.setupTitle}>✓ Location on</Text>
+        <Text style={styles.body}>Your route will be recorded and shown on a map.</Text>
+      </View>
+    );
+  }
+  if (permission === 'notAsked') {
+    return (
+      <View style={styles.locationCard}>
+        <Text style={styles.setupTitle}>Location</Text>
+        <Text style={styles.body}>
+          Your route is recorded and shown on a map. You'll be asked for permission when you start.
+        </Text>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.locationCard, styles.locationDenied]}>
+      <Text style={styles.setupTitle}>Location is off</Text>
+      <Text style={styles.body}>
+        Measurements still work, but without a route on the map or coordinates in the CSV file.
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onOpenSettings}
+        style={({ pressed }) => [styles.settingsButton, pressed && styles.buttonPressed]}
+      >
+        <Text style={styles.settingsButtonText}>Open Settings</Text>
+      </Pressable>
     </View>
   );
 }
@@ -96,6 +157,33 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 4,
+  },
+  locationCard: {
+    gap: 4,
+    padding: 16,
+    borderRadius: 12,
+    backgroundColor: '#F2F4F7',
+  },
+  locationGranted: {
+    backgroundColor: '#ECFDF3',
+  },
+  locationDenied: {
+    backgroundColor: '#FFFAEB',
+  },
+  settingsButton: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D0D5DD',
+  },
+  settingsButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1D4ED8',
   },
   action: {
     gap: 12,

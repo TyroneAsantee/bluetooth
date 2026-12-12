@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AngleProcessor } from '@/models/AngleProcessor';
 import { MeasurementRecorder } from '@/models/MeasurementRecorder';
 import type { AnglePoint, Measurement } from '@/models/types';
-import { watchAppGoingToBackground } from '@/services/AppBackgroundWatcher';
+import { watchAppGoingToBackground } from '@/services/AppLifecycleWatcher';
 import { PhoneSensorSource, SensorUnavailableError } from '@/services/PhoneSensorSource';
 
 /** How often the screen is refreshed while recording (sensors run at ~50 Hz). */
