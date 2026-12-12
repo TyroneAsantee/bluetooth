@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AngleGraph } from '@/components/AngleGraph';
+import { RouteMap } from '@/components/RouteMap';
 import type { GpsStatus } from '@/models/gpsStatus';
 import type { AnglePoint } from '@/models/types';
 import { useMeasurementViewModel } from '@/viewmodels/useMeasurementViewModel';
 
 /**
  * Measurement screen: records while open (W-04) with a live graph (W-07), Stop ends it
- * (W-05), then shows the full graph and a summary. EPIC 04 adds the map, EPIC 05 export.
+ * (W-05), then shows the full graph, the route map (W-09) and a summary. EPIC 05 adds export.
  * Styling is replaced by theme.ts in EPIC 06.
  */
 export default function MeasurementScreen() {
@@ -53,6 +54,10 @@ export default function MeasurementScreen() {
         )}
         <AngleReadout angle={latestAngle} label="Last angle" />
         <AngleGraph points={summary.measurement.anglePoints} startedAtMs={summary.measurement.startedAtMs} />
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Route</Text>
+          <RouteMap points={summary.measurement.locationPoints} region={summary.routeRegion} />
+        </View>
         <View style={styles.summary}>
           <SummaryRow label="Duration" value={`${summary.durationSeconds.toFixed(1)} s`} />
           <SummaryRow label="Readings" value={`${summary.readingCount}`} />
@@ -218,6 +223,13 @@ const styles = StyleSheet.create({
     fontSize: 56,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+  },
+  section: {
+    gap: 8,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '600',
   },
   summary: {
     gap: 8,

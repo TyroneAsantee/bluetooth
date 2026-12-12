@@ -113,3 +113,7 @@
 - **Design choice explained by the AI:** "fix lost" has no event on iOS, so it is the age of the newest position (> 5 s), measured from when it arrived.
 - **Oral exam map:** Q15 completed (GPS part), Q24 filled in.
 - **Review fixes:** a failed GPS start no longer pretends "location services are off"; it has its own `unavailable` state and test. Not changed, with reasons: services switched off mid-recording can't happen (Settings sends the app to the background, which stops the measurement), and Highest accuracy stays because a 10–30 s measurement doesn't need to save battery.
+
+### 2026-12-12 – US-04.03: route map (Tyrone + Claude Code)
+- **Task given to the AI:** the whole story: route on a map after the measurement, designed empty state without positions.
+- **What it produced:** pure `routeRegion.ts` (6 tests, margin mutation caught) that computes the map's start region incl. the cos(latitude) correction for longitude; `RouteMap` with the route line, green start / red end markers and a "No route recorded" empty state; the region is computed in the ViewModel (not layout-dependent), so the component only draws.

@@ -103,6 +103,14 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 - **Tests:** reportsPermissionOff, reportsServicesOff, reportsUnavailableWhenTrackingFailed, waitsForTheFirstFix, reportsAFixWhilePositionsArrive, reportsLostAfterFiveSecondsWithoutAPosition, reportsAFixAgainWhenPositionsReturn.
 - **Requirements:** W-11.
 
+### routeRegion
+- **Purpose:** where the route map starts (W-09): centre and span of the recorded positions.
+- **Input → output:** LocationPoints → `{ latitude, longitude, latitudeDelta, longitudeDelta }`, or null without valid positions.
+- **Choices:** 20 % margin around the route (`ROUTE_MARGIN`); at least 100 m across (`MIN_SPAN_METRES`), converted to degrees with cos(latitude) for longitude.
+- **Edge cases:** one position (minimum span); NaN positions skipped; no positions → null → RouteMap's empty state.
+- **Tests:** centresOnTheRoute, spansTheWholeRouteWithMargin, neverZoomsCloserThanAboutAHundredMetres, widensLongitudeForNorthernLatitudes, skipsInvalidPositions, returnsNullWithoutPositions.
+- **Requirements:** W-09.
+
 ### MeasurementRecorder
 - **Purpose:** collects AnglePoints (W-04) and GPS positions (W-08) for one measurement between start and stop (W-05).
 - **Input → output:** `start(nowMs)`, `add(point)` → true if kept, `stop(nowMs)`, `measurement()` → a copy or null.
@@ -150,6 +158,7 @@ Written before coding each component: purpose, inputs/outputs, edge cases, test 
 | 2026-12-11 | Algorithm 2 restarts from the accelerometer angle after a gap > 0.5 s or a non-increasing timestamp | Integrating the gyroscope over a gap would be a guess |
 | 2026-12-12 | GPS positions stored as their own list in Measurement, not on each AnglePoint | GPS ≈ 1/s, sensors ≈ 50/s; matching them for the CSV is a separate decision (NIT-846) |
 | 2026-12-12 | "Fix lost" = no new position for 5 s (`GPS_FIX_MAX_AGE_MS`), measured from arrival | iOS sends no "signal lost" event; positions just stop. Arrival time, because the first fix can carry an older cached timestamp |
+| 2026-12-12 | Route map with react-native-maps (Apple Maps on iOS, no API key); start region computed by pure `models/routeRegion.ts` | Allowed in CONTEXT.md; a computed start region is testable, instead of moving the map after it appears. Min. 100 m across so a standing-still route stays readable |
 | 2026-12-12 | Keep the 5 s "fix lost" limit even though indoor positions can arrive every few seconds | Honest about weak indoor signal, and shows W-11 working in an indoor demo; to be confirmed outdoors (≈ 1 position/s) |
 | 2026-12-12 | A GPS problem never stops the angle recording; it only changes the GPS line | W-11: recording still works without a fix |
 | 2026-12-12 | Location services and permission are checked once, at the start of a measurement | They can only be changed in the Settings app, which sends our app to the background, and that already stops the measurement |

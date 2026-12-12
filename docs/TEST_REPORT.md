@@ -16,6 +16,7 @@
 | 2026-12-11 | graphGeometry | placesTheFirstPointAtTheLeftEdge, placesZeroDegreesAtTheBottom, placesNinetyDegreesAtThreeQuartersHeight, drawsEachAlgorithmOnItsOwnLine, showsAtLeastTenSeconds, stretchesTheTimeAxisForLongRecordings, growsTheAngleAxisForOvershoot, thinsLongRecordingsButKeepsTheLastPoint, skipsPointsWithInvalidAngles, returnsEmptyPathsWithoutPoints | W-07 | Pass (10/10) | angle axis upside down (drop `size.height −`): 3 of 10 failed ✔ | Mac, Jest |
 | 2026-12-12 | gpsStatus | reportsPermissionOff, reportsServicesOff, reportsUnavailableWhenTrackingFailed, waitsForTheFirstFix, reportsAFixWhilePositionsArrive, reportsLostAfterFiveSecondsWithoutAPosition, reportsAFixAgainWhenPositionsReturn | W-11 | Pass (7/7) | fix boundary `<=` → `<`: 1 of 6 failed ✔ (before the unavailable test was added) | Mac, Jest |
 | 2026-12-12 | MeasurementRecorder (locations) | recordsLocationsWhileRecording, ignoresLocationsAfterStop, ignoresInvalidLocations, startClearsTheLocations | W-08 | Pass (4/4) | – (guard mutation from 2026-12-11 covers addLocation's twin) | Mac, Jest |
+| 2026-12-12 | routeRegion | centresOnTheRoute, spansTheWholeRouteWithMargin, neverZoomsCloserThanAboutAHundredMetres, widensLongitudeForNorthernLatitudes, skipsInvalidPositions, returnsNullWithoutPositions | W-09 | Pass (6/6) | margin dropped (`× (1 + 2·margin)` → `× 1`): 1 of 6 failed ✔ | Mac, Jest |
 | 2026-12-11 | Test setup placeholder | runsTheTestRunner | – | Removed (replaced by the real tests) | – | – |
 
 **Test plan (agreed 2026-12-04):**
@@ -56,3 +57,11 @@
 | Outdoors, clear sky | W-08 | ≈ 1 position per second, no "lost" | To do |
 
 **Observation:** indoors iOS falls back on Wi-Fi/cell positioning and sends a position only every few seconds, so "signal lost" appears in gaps > 5 s. Kept at 5 s on purpose (decision 2026-12-12); the indoor case demonstrates W-11.
+
+**On the iPhone (2026-12-12), US-04.03:**
+| Check | Requirement | Expected | Result |
+|---|---|---|---|
+| Route map after a recording with GPS | W-09 | green start, red end, blue line | Pass |
+| Map can be zoomed and moved | W-09 | pinch / drag work | Pass |
+| No positions (permission off) | W-09 | "No route recorded" card instead of a map | Pass |
+| One position | W-09 | single pin, ~100 m view | Pass |

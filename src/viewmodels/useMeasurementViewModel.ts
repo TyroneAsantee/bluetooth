@@ -4,6 +4,8 @@ import { AngleProcessor } from '@/models/AngleProcessor';
 import { determineGpsStatus } from '@/models/gpsStatus';
 import type { GpsStatus } from '@/models/gpsStatus';
 import { MeasurementRecorder } from '@/models/MeasurementRecorder';
+import { routeRegion } from '@/models/routeRegion';
+import type { MapRegion } from '@/models/routeRegion';
 import type { AnglePoint, Measurement } from '@/models/types';
 import { watchAppGoingToBackground } from '@/services/AppLifecycleWatcher';
 import { LocationTracker } from '@/services/LocationTracker';
@@ -26,6 +28,8 @@ export interface MeasurementSummary {
   readingsPerSecond: number;
   /** Number of GPS positions recorded (W-08). */
   positionCount: number;
+  /** Where the route map starts (W-09); null when no position was recorded. */
+  routeRegion: MapRegion | null;
   /** True when the app went to the background and stopped the recording itself. */
   stoppedByBackground: boolean;
 }
@@ -102,6 +106,7 @@ export function useMeasurementViewModel(): MeasurementViewModel {
       readingCount,
       readingsPerSecond: durationSeconds > 0 ? readingCount / durationSeconds : 0,
       positionCount: measurement.locationPoints.length,
+      routeRegion: routeRegion(measurement.locationPoints),
       stoppedByBackground,
     });
     setLatestAngle(newestAngle.current);
