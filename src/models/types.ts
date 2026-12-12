@@ -28,7 +28,17 @@ export interface AnglePoint {
   algorithm2Degrees: number;
 }
 
-/** One recording session (W-04). EPIC 04 adds the GPS positions. */
+/** One GPS position (W-08). */
+export interface LocationPoint {
+  /** When the phone determined the position, wall-clock ms (same clock as AnglePoint). */
+  timestampMs: number;
+  /** Degrees, north positive. */
+  latitude: number;
+  /** Degrees, east positive. */
+  longitude: number;
+}
+
+/** One recording session (W-04, W-08). */
 export interface Measurement {
   /** When recording started, wall-clock ms. */
   startedAtMs: number;
@@ -36,6 +46,8 @@ export interface Measurement {
   stoppedAtMs: number | null;
   /** Both algorithms' angles for every sensor reading, in time order. */
   anglePoints: AnglePoint[];
+  /** GPS positions (about one per second), in time order; empty without permission or fix. */
+  locationPoints: LocationPoint[];
 }
 
 /**

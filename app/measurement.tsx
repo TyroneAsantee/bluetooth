@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AngleGraph } from '@/components/AngleGraph';
+import type { GpsStatus } from '@/models/gpsStatus';
 import type { AnglePoint } from '@/models/types';
 import { useMeasurementViewModel } from '@/viewmodels/useMeasurementViewModel';
 
@@ -17,6 +18,8 @@ export default function MeasurementScreen() {
     elapsedSeconds,
     recordedPoints,
     recordingStartedAtMs,
+    gpsStatus,
+    positionCount,
     summary,
     errorMessage,
     stopMeasurement,
@@ -54,6 +57,7 @@ export default function MeasurementScreen() {
           <SummaryRow label="Duration" value={`${summary.durationSeconds.toFixed(1)} s`} />
           <SummaryRow label="Readings" value={`${summary.readingCount}`} />
           <SummaryRow label="Readings per second" value={summary.readingsPerSecond.toFixed(0)} />
+          <SummaryRow label="GPS positions" value={`${summary.positionCount}`} />
         </View>
         <Pressable
           accessibilityRole="button"
@@ -72,6 +76,7 @@ export default function MeasurementScreen() {
         <Text style={styles.recording}>● Recording</Text>
         <Text style={styles.elapsed}>{elapsedSeconds.toFixed(1)} s</Text>
       </View>
+      <GpsLine status={gpsStatus} positionCount={positionCount} />
       <AngleReadout angle={latestAngle} label="Live angle" />
       {recordingStartedAtMs !== null && <AngleGraph points={recordedPoints} startedAtMs={recordingStartedAtMs} />}
       <Pressable
@@ -103,6 +108,27 @@ function AngleReadout({ angle, label }: { angle: AnglePoint; label: string }) {
         </View>
       </View>
     </View>
+  );
+}
+
+/** One designed message per GPS state (W-11); the angle recording continues in all of them. */
+function GpsLine({ status, positionCount }: { status: GpsStatus; positionCount: number }) {
+  const message: Record<GpsStatus, string> = {
+    fix: `GPS · recording route (${positionCount} ${positionCount === 1 ? 'position' : 'positions'})`,
+    waitingForFix: 'GPS · waiting for a position…',
+    lost: 'GPS · signal lost, angle recording continues',
+    servicesOff: 'GPS · location services are off (Settings › Privacy & Security)',
+    unavailable: "GPS · couldn't be started, angle recording continues",
+    permissionOff: 'GPS · location permission is off, no route this time',
+  };
+  const isProblem = status !== 'fix' && status !== 'waitingForFix';
+  return (
+    <Text
+      accessibilityLiveRegion="polite"
+      style={[styles.gps, isProblem && styles.gpsProblem]}
+    >
+      {message[status]}
+    </Text>
   );
 }
 
@@ -157,6 +183,13 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#B42318',
+  },
+  gps: {
+    fontSize: 14,
+    color: '#4B5563',
+  },
+  gpsProblem: {
+    color: '#92400E',
   },
   elapsed: {
     fontSize: 16,

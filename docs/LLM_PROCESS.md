@@ -106,3 +106,10 @@
 - **What it produced:** `LocationTracker` (getPermission, requestPermission, openSettings), `AppLifecycleWatcher` (renamed from AppBackgroundWatcher, now also tells when the app comes back), Home location card for not asked / granted / denied, app.json permission text with "Always" and motion keys switched off. The AI regenerated the iOS project and checked Info.plist itself.
 - **Oral exam map:** Q15 filled in (permission part).
 - **Review fixes:** a ref guard so two taps in one frame can't ask twice; `LocationPermission` moved to `models/types.ts` so the Home screen no longer imports from a service (STYLE.md); Android's "may ask again" after a first denial now counts as not asked.
+
+### 2026-12-12 – US-04.02: record GPS positions (Tyrone + Claude Code)
+- **Task given to the AI:** the whole story: LocationPoint, tracking in LocationTracker, positions in the recorder, the five GPS states and the GPS line on screen.
+- **What it produced:** pure `gpsStatus.ts` (6 tests, boundary mutation caught), `addLocation` in the recorder (4 tests), `startTracking` / `stopTracking` with a guard against a stop arriving while tracking is still starting, GPS started next to the sensors in the ViewModel, a GPS line with one message per state and a "GPS positions" row in the results.
+- **Design choice explained by the AI:** "fix lost" has no event on iOS, so it is the age of the newest position (> 5 s), measured from when it arrived.
+- **Oral exam map:** Q15 completed (GPS part), Q24 filled in.
+- **Review fixes:** a failed GPS start no longer pretends "location services are off"; it has its own `unavailable` state and test. Not changed, with reasons: services switched off mid-recording can't happen (Settings sends the app to the background, which stops the measurement), and Highest accuracy stays because a 10–30 s measurement doesn't need to save battery.

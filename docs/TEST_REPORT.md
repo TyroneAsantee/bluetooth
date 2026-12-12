@@ -14,6 +14,8 @@
 | 2026-12-11 | AngleProcessor | returnsBothAlgorithmsWithTheTimestamp, feedsTheGyroscopeChangeIntoAlgorithmTwo, recoversFromABrokenTimestamp, startsOverAfterReset | W-02, W-03, W-04 | Pass (4/4) | Δt in ms instead of s (drop `/ 1000`): 1 of 31 failed ✔ | Mac, Jest |
 | 2026-12-11 | MeasurementRecorder | recordsPointsWhileRecording, ignoresPointsAfterStop, ignoresPointsBeforeStart, startClearsThePreviousMeasurement, setsStartAndStopTimes, returnsACopyThatCannotChangeTheRecording | W-04, W-05 | Pass (6/6) | remove the "only while recording" guard in add(): 2 of 6 failed ✔ | Mac, Jest |
 | 2026-12-11 | graphGeometry | placesTheFirstPointAtTheLeftEdge, placesZeroDegreesAtTheBottom, placesNinetyDegreesAtThreeQuartersHeight, drawsEachAlgorithmOnItsOwnLine, showsAtLeastTenSeconds, stretchesTheTimeAxisForLongRecordings, growsTheAngleAxisForOvershoot, thinsLongRecordingsButKeepsTheLastPoint, skipsPointsWithInvalidAngles, returnsEmptyPathsWithoutPoints | W-07 | Pass (10/10) | angle axis upside down (drop `size.height −`): 3 of 10 failed ✔ | Mac, Jest |
+| 2026-12-12 | gpsStatus | reportsPermissionOff, reportsServicesOff, reportsUnavailableWhenTrackingFailed, waitsForTheFirstFix, reportsAFixWhilePositionsArrive, reportsLostAfterFiveSecondsWithoutAPosition, reportsAFixAgainWhenPositionsReturn | W-11 | Pass (7/7) | fix boundary `<=` → `<`: 1 of 6 failed ✔ (before the unavailable test was added) | Mac, Jest |
+| 2026-12-12 | MeasurementRecorder (locations) | recordsLocationsWhileRecording, ignoresLocationsAfterStop, ignoresInvalidLocations, startClearsTheLocations | W-08 | Pass (4/4) | – (guard mutation from 2026-12-11 covers addLocation's twin) | Mac, Jest |
 | 2026-12-11 | Test setup placeholder | runsTheTestRunner | – | Removed (replaced by the real tests) | – | – |
 
 **Test plan (agreed 2026-12-04):**
@@ -42,3 +44,15 @@
 | Quick raise | W-03, W-14 | algorithm 2 leads, algorithm 1 lags and undershoots | Pass (peak ≈ 120° vs ≈ 108°) |
 
 **Observation:** with the arm hanging, both algorithms read ≈ 15–20°, not 0°. Both agree, so it comes from how the phone sits on the arm (tilted outward by the shoulder muscle, arm not perfectly vertical), not from the algorithms. At rest algorithm 2 reads ≈ 2° below algorithm 1: the gyroscope's small bias, reduced but not removed by the complementary filter.
+
+**On the iPhone (2026-12-12), US-04.01–04.02:**
+| Check | Requirement | Expected | Result |
+|---|---|---|---|
+| Fresh install, first Start shows the iOS dialog; Don't Allow still measures | W-10 | dialog, then recording | Pass |
+| Denied card + Open Settings; Home updates after returning | W-10 | yellow card → green after allowing | Pass |
+| Positions recorded during a measurement | W-08 | GPS line counts up; positions in results | Pass (indoors: 7 positions in 21.8 s) |
+| Location services off / permission off | W-11 | own message each; angles still recorded | Pass |
+| Signal lost | W-11 | "signal lost" after 5 s without a position; recording continues | Pass (seen indoors, poor signal) |
+| Outdoors, clear sky | W-08 | ≈ 1 position per second, no "lost" | To do |
+
+**Observation:** indoors iOS falls back on Wi-Fi/cell positioning and sends a position only every few seconds, so "signal lost" appears in gaps > 5 s. Kept at 5 s on purpose (decision 2026-12-12); the indoor case demonstrates W-11.

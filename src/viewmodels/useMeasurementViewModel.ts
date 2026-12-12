@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { AngleProcessor } from '@/models/AngleProcessor';
+import { determineGpsStatus } from '@/models/gpsStatus';
+import type { GpsStatus } from '@/models/gpsStatus';
 import { MeasurementRecorder } from '@/models/MeasurementRecorder';
 import type { AnglePoint, Measurement } from '@/models/types';
 import { watchAppGoingToBackground } from '@/services/AppLifecycleWatcher';
+import { LocationTracker } from '@/services/LocationTracker';
 import { PhoneSensorSource, SensorUnavailableError } from '@/services/PhoneSensorSource';
 
 /** How often the screen is refreshed while recording (sensors run at ~50 Hz). */
@@ -21,6 +24,8 @@ export interface MeasurementSummary {
   durationSeconds: number;
   readingCount: number;
   readingsPerSecond: number;
+  /** Number of GPS positions recorded (W-08). */
+  positionCount: number;
   /** True when the app went to the background and stopped the recording itself. */
   stoppedByBackground: boolean;
 }
@@ -36,6 +41,10 @@ export interface MeasurementViewModel {
   recordedPoints: AnglePoint[];
   /** When recording started (the graph's time zero); null before it starts. */
   recordingStartedAtMs: number | null;
+  /** GPS state while recording (W-11); a GPS problem never stops the angle recording. */
+  gpsStatus: GpsStatus;
+  /** GPS positions recorded so far. */
+  positionCount: number;
   /** Set once the measurement has stopped. */
   summary: MeasurementSummary | null;
   errorMessage: string | null;
@@ -45,7 +54,8 @@ export interface MeasurementViewModel {
 
 /**
  * ViewModel for the measurement screen. Opening the screen starts a new measurement:
- * every sensor reading goes through AngleProcessor into the MeasurementRecorder (W-04).
+ * every sensor reading goes through AngleProcessor into the MeasurementRecorder (W-04),
+ * and GPS positions are recorded next to it when allowed (W-08, W-11).
  * Stop, or the app going to the background, ends it; leaving the screen while
  * recording throws it away. The live graph redraws a few times per second; after stop it
  * shows the whole recording. Export (EPIC 05) builds on the summary.
@@ -56,11 +66,14 @@ export function useMeasurementViewModel(): MeasurementViewModel {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [recordedPoints, setRecordedPoints] = useState<AnglePoint[]>([]);
   const [recordingStartedAtMs, setRecordingStartedAtMs] = useState<number | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<GpsStatus>('waitingForFix');
+  const [positionCount, setPositionCount] = useState(0);
   const [summary, setSummary] = useState<MeasurementSummary | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Live objects for this screen visit. Refs, not state: they change ~50×/s and must not re-render.
   const sourceRef = useRef<PhoneSensorSource | null>(null);
+  const locationTrackerRef = useRef<LocationTracker | null>(null);
   const recorderRef = useRef<MeasurementRecorder | null>(null);
   const newestAngle = useRef<AnglePoint | null>(null);
 
@@ -70,6 +83,7 @@ export function useMeasurementViewModel(): MeasurementViewModel {
     if (recorder === null || !recorder.isRecording) return;
 
     sourceRef.current?.stop();
+    locationTrackerRef.current?.stopTracking();
     recorder.stop(Date.now());
     const measurement = recorder.measurement();
     if (measurement === null || measurement.stoppedAtMs === null) return;
@@ -87,6 +101,7 @@ export function useMeasurementViewModel(): MeasurementViewModel {
       durationSeconds,
       readingCount,
       readingsPerSecond: durationSeconds > 0 ? readingCount / durationSeconds : 0,
+      positionCount: measurement.locationPoints.length,
       stoppedByBackground,
     });
     setLatestAngle(newestAngle.current);
@@ -99,7 +114,9 @@ export function useMeasurementViewModel(): MeasurementViewModel {
     const source = new PhoneSensorSource();
     const angleProcessor = new AngleProcessor();
     const recorder = new MeasurementRecorder();
+    const locationTracker = new LocationTracker();
     sourceRef.current = source;
+    locationTrackerRef.current = locationTracker;
     recorderRef.current = recorder;
     newestAngle.current = null;
 
@@ -107,6 +124,39 @@ export function useMeasurementViewModel(): MeasurementViewModel {
     let isClosed = false;
     let firstReadingTimer: ReturnType<typeof setTimeout> | undefined;
     let recordingStartedAtMs = 0;
+
+    // GPS facts for determineGpsStatus; written by startLocation(), read by the refresh timer.
+    let locationChecked = false;
+    let permissionGranted = false;
+    let servicesOn = false;
+    let trackingFailed = false;
+    let lastPositionAtMs: number | null = null;
+
+    /** Starts GPS next to the sensors (W-08). Failures only change the GPS line (W-11). */
+    async function startLocation(): Promise<void> {
+      try {
+        permissionGranted = (await locationTracker.getPermission()) === 'granted';
+        if (permissionGranted) {
+          servicesOn = await locationTracker.isLocationServicesOn();
+        }
+        locationChecked = true;
+        if (!permissionGranted || !servicesOn || isClosed || !recorder.isRecording) return;
+        await locationTracker.startTracking((position) => {
+          if (recorder.addLocation(position)) {
+            // Age is measured from arrival: iOS's first fix can carry an older, cached timestamp.
+            lastPositionAtMs = Date.now();
+          }
+        });
+        // Stopped or left while tracking was starting: don't leave it running.
+        if (isClosed || !recorder.isRecording) locationTracker.stopTracking();
+      } catch (error: unknown) {
+        // Rare (permission and services were just checked). Shown as its own GPS state;
+        // the angle recording continues (W-11).
+        console.warn('GPS could not be started', error);
+        trackingFailed = true;
+        locationChecked = true;
+      }
+    }
 
     source
       .ensureAvailable()
@@ -123,10 +173,12 @@ export function useMeasurementViewModel(): MeasurementViewModel {
           }
         });
         setStatus('recording');
+        void startLocation();
         firstReadingTimer = setTimeout(() => {
           // Nothing to do if readings arrived, or the user already stopped / left.
           if (isClosed || !recorder.isRecording || newestAngle.current !== null) return;
           source.stop();
+          locationTracker.stopTracking();
           recorder.stop(Date.now());
           setErrorMessage('The motion sensors are not sending any data. Go back and try again.');
           setStatus('error');
@@ -149,6 +201,12 @@ export function useMeasurementViewModel(): MeasurementViewModel {
       setElapsedSeconds((Date.now() - recordingStartedAtMs) / 1000);
       // A new array each time, so React sees the change and redraws the graph.
       setRecordedPoints(recorder.measurement()?.anglePoints ?? []);
+      setPositionCount(recorder.locationCount);
+      setGpsStatus(
+        locationChecked
+          ? determineGpsStatus({ permissionGranted, servicesOn, trackingFailed, lastPositionAtMs, nowMs: Date.now() })
+          : 'waitingForFix',
+      );
     }, SCREEN_REFRESH_MS);
 
     return () => {
@@ -157,6 +215,7 @@ export function useMeasurementViewModel(): MeasurementViewModel {
       clearTimeout(firstReadingTimer);
       // Leaving the screen while recording throws the measurement away.
       source.stop();
+      locationTracker.stopTracking();
       recorder.stop(Date.now());
     };
   }, []);
@@ -170,6 +229,8 @@ export function useMeasurementViewModel(): MeasurementViewModel {
     elapsedSeconds,
     recordedPoints,
     recordingStartedAtMs,
+    gpsStatus,
+    positionCount,
     summary,
     errorMessage,
     stopMeasurement: () => finishRecording(false),
