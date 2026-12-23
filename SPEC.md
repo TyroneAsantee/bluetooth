@@ -234,6 +234,8 @@ Backlog: Linear project "BlueTooth" (team NIT).
 |---|---|
 | 2026-12-04 | Project set up; requirements, architecture and backlog being defined |
 | 2026-12-04 | EPIC 01 done except NIT-821 (ask the teacher where tests must run). App runs on iPhone, Home → Measurement navigation, Jest works. Next: EPIC 02 (Tyrone) |
+| 2026-12-11 | EPIC 02 and EPIC 03 done: sensors, algorithm 1 (EWMA) and 2 (complementary filter) tuned on the phone, recording with stop, live and full graph. W-01–W-05 and W-07 meet their "done when"; not ticked yet |
+| 2026-12-12 | EPIC 04 done: location permission, GPS recording with no-fix states, route map. W-08–W-11 meet their "done when"; not ticked yet. Open: outdoor GPS check, NIT-821. Next: EPIC 05 (CSV export) |
 
 ## 9. End-of-session ritual
 1. Summarise the session: what was coded, tested or designed (1–2 sentences).
@@ -251,6 +253,8 @@ Which parts were AI-assisted, and which tools and prompts were used.
 | Date | Session summary |
 |---|---|
 | 2026-12-04 | Checked the backlog against the lab PDF and sharpened it. Built EPIC 01: Expo SDK 58 app with Expo Router (Home → Measurement) running on the iPhone, and Jest with a placeholder test. |
+| 2026-12-11 | Built EPIC 02 and 03: PhoneSensorSource, both algorithms with unit and mutation tests, phone setup decided (upper arm, top toward the shoulder, screen outward), α values confirmed on the phone; measurement session with stop/background handling, live graph with react-native-svg. Fixed two iOS 26 header layout issues found on the phone. |
+| 2026-12-12 | Built EPIC 04: location permission (asked at first Start, Open Settings when denied), GPS recording with six GPS states, route map with Apple Maps and an empty state. 65 unit tests, one mutation per model file, all caught. |
 
 ## 12. Done
 - [ ] All requirements (W-01 – W-16)
